@@ -347,6 +347,8 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self.render()
             return
         err = wz.validate(step.key, self.state)
+        if err and step.key == "ia" and self._strata_covers_model():
+            err = ""  # com o Strata não há modelo do Ollama a escolher
         if err:
             self.error.configure(text="⚠  " + err)
             return
@@ -354,6 +356,11 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         if step.key == "iped":
             threading.Thread(target=self.refresh_status, args=(self.state.iped,), daemon=True).start()
         self.render()
+
+    def _strata_covers_model(self) -> bool:
+        """O motor escolhido é o Strata (ou o automático achou o Strata no ar): o campo de modelo do Ollama não é exigido."""
+        motor = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        return motor == "strata" or (motor == "auto" and llm.detect_strata() is not None)
 
     def _on_return(self, event) -> None:
         if isinstance(event.widget, self.tk.Text) or str(self.btn_next.cget("state")) == "disabled":
@@ -854,8 +861,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self._paint_run()
             return
         self.collect()
-        motor = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
-        strata_ok = motor == "strata" or (motor == "auto" and llm.detect_strata() is not None)  # com o Strata não há modelo do Ollama a escolher; se ele estiver fora do ar, o chat explica o erro
+        strata_ok = self._strata_covers_model()  # se o Strata estiver fora do ar, o chat explica o erro
         err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR and not strata_ok else "")
         if err:
             self.messagebox.showwarning(APP_TITLE, err or "")
