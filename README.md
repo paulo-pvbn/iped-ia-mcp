@@ -225,7 +225,7 @@ baixam o instalador oficial; o resultado só conta como certo depois de conferir
 - **Somente Strata**: se ele não responder, o chat não inicia e a mensagem explica o que abrir.
 - **Somente Ollama**: ignora o Strata, mesmo aberto.
 Com o Strata, o Open WebUI recebe uma conexão compatível com OpenAI (pela guarda de contexto, que também trata `/v1/chat/completions`) e mantém a do Ollama;
-o "Analista IPED" usa o modelo do Strata, sem os parâmetros que só o Ollama entende (`num_ctx`, `keep_alive`). A janela de contexto vem do que o Strata informar; sem isso vale 32768.
+o "Analista IPED" usa o modelo do Strata, sem os parâmetros que só o Ollama entende (`num_ctx`, `keep_alive`). A janela de contexto vem do que o Strata informar; sem isso vale 131072 (128k).
 O Strata **não** é instalado pelo programa (a etapa IA mostra se foi encontrado). Tudo continua só em `127.0.0.1`. A escolha fica em `%APPDATA%\iped-ia-mcp\config.json` (`motor_ia`) ou em `--motor auto|strata|ollama`.
 **Não validado ainda** com o Strata real: se ele executa as ferramentas do MCP (tool calling) e qual é a janela de contexto de cada modelo. Trocar de motor no meio da conversa não é automático: os modelos dos dois aparecem no seletor do Open WebUI.
 

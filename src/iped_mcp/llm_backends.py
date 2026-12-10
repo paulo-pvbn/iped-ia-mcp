@@ -24,7 +24,7 @@ from iped_mcp.localnet import open_local
 STRATA_URL = "http://127.0.0.1:8080"
 OLLAMA_URL = "http://127.0.0.1:11434"
 STRATA_INSTALL_URL = "https://github.com/Niko1221/Strata"
-STRATA_DEFAULT_CTX = 32768  # o guia do Strata mostra janelas de 8K a 32K conforme o modelo: 32K é o meio-termo sem estourar
+STRATA_DEFAULT_CTX = 131072  # janela padrão informada pelo usuário (128k); o que o servidor informar em /v1/models prevalece
 STRATA_KEY = "strata-local"  # o Strata só local não pede chave; o Open WebUI exige algum valor no campo
 PROBE_TIMEOUT = 3.0
 MODES = ("auto", "strata", "ollama")
