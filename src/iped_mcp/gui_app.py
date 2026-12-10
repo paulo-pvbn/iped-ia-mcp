@@ -510,7 +510,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         ttk.Button(box, text="Motores…", command=self.show_engines).grid(row=1, column=1, padx=(8, 0))
         ttk.Button(box, text="Hardware…", command=self.show_hardware).grid(row=1, column=2, padx=(8, 0))
         self.model_note = ttk.Label(box, text="", style="Muted.TLabel", justify="left")
-        self.model_note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.model_note.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
         self.wraps.append(self.model_note)
         ttk.Label(box, text="Sem Strata: baixe um modelo pronto para o Ollama (uma vez só, precisa de internet):", style="Muted.TLabel").grid(row=3, column=0, columnspan=2, sticky="w", pady=(12, 4))
         labels = [f"{x.label} — {x.tag} ({x.size})" for x in deps.MODEL_PRESETS]
