@@ -1414,15 +1414,24 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 found, fits, loaded, text = gui.hardware_summary()
             except Exception as exc:  # noqa: BLE001
                 found, fits, loaded, text = hw.Hardware(), [], [], f"Não consegui ler o hardware: {exc}"
-            strata = llm.detect_strata() if llm.normalize_mode(wl.load_config().get("motor_ia", "")) != "ollama" else None
-            self.root.after(0, lambda: fill(found, fits, text, strata))
+            mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+            strata = llm.detect_strata() if mode != "ollama" else None
+            self.root.after(0, lambda: fill(found, fits, text, strata, mode))
 
-        def fill(found: hw.Hardware, fits: list[hw.ModelFit], text: str, strata: llm.Backend | None = None) -> None:
+        def fill(found: hw.Hardware, fits: list[hw.ModelFit], text: str, strata: llm.Backend | None = None, mode: str = "auto") -> None:
             if not win.winfo_exists():
                 return
             cfg = wl.load_config()
             adv = tuning.advise(found, fits, self.vars["modelo"].get() or cfg.get("modelo", ""))
-            if strata is not None:  # motor em uso: Strata. As recomendações e variáveis abaixo valem só para o Ollama
+            only_strata = strata is None and mode == "strata"  # escolheu "Somente Strata", mas ele não respondeu
+            if only_strata:
+                text = text.split("\n\n")[0]
+                extra = (
+                    "\n\nMOTOR ESCOLHIDO: SOMENTE STRATA (sem resposta agora)\n"
+                    f"  - O Strata não respondeu com modelo em {' nem '.join(llm.STRATA_URLS)}. Abra o Strata e carregue um modelo.\n"
+                    "  - Depois use 'Motores de IA…' > 'Verificar de novo'. Para usar o Ollama, escolha 'Automático' ou 'Somente Ollama' lá."
+                )
+            elif strata is not None:  # motor em uso: Strata. As recomendações e variáveis abaixo valem só para o Ollama
                 text = text.split("\n\n")[0]
                 extra = (
                     f"\n\nMOTOR EM USO: STRATA ({strata.url})\n  - Modelo carregado: {', '.join(strata.models)}.\n"
@@ -1465,9 +1474,9 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
             ttk.Button(acts, text="Salvar contexto", command=save_ctx).pack(side="left")
             ttk.Button(acts, text="Motores de IA…", command=self.show_engines).pack(side="left", padx=8)
-            if strata is None:
+            if strata is None and not only_strata:
                 ttk.Button(acts, text="Aplicar ajustes no Ollama", command=apply_ollama).pack(side="left", padx=8)
-            if adv.suggested_model and strata is None:
+            if adv.suggested_model and strata is None and not only_strata:
 
                 def get_model() -> None:
                     note.set(f"Baixando {adv.suggested_model} (vários GB; veja o andamento nos detalhes técnicos)…")
@@ -1485,7 +1494,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
                 ttk.Button(acts, text=f"Baixar {adv.suggested_model}", style="Primary.TButton", command=get_model).pack(side="left")
             rec = hw.recommend(fits)
-            if strata is None and rec and found.vram_gb and rec.fit == "gpu":
+            if strata is None and not only_strata and rec and found.vram_gb and rec.fit == "gpu":
 
                 def use() -> None:
                     self.vars["modelo"].set(rec.name)
