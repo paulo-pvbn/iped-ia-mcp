@@ -281,3 +281,52 @@ def test_guard_learns_from_strata_context_refusal_and_retries_trimmed() -> None:
     finally:
         guard.stop()
         srv.shutdown()
+
+
+def test_repair_json_closes_truncated_tool_arguments() -> None:
+    from iped_mcp.ollama_guard import repair_json
+
+    assert repair_json('{"query":"\\"custódia federal\\"') == '{"query":"\\"custódia federal\\""}'  # o caso da captura
+    assert repair_json('{"a": {"b": [1, 2') == '{"a": {"b": [1, 2]}}'
+    assert repair_json('{"ok": 1}') == '{"ok": 1}'  # já válido: não mexe
+    assert repair_json('{"a": }') is None  # erro no meio: não adivinha
+
+
+def test_guard_repairs_truncated_arguments_in_streamed_tool_call() -> None:
+    def sse(obj) -> bytes:
+        return b"data: " + json.dumps(obj).encode() + b"\n\n"
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a) -> None:
+            pass
+
+        def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            head = {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "c1", "function": {"name": "iped_search", "arguments": '{"query":"\\"custó'}}]}}]}
+            more = {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'dia federal\\"'}}]}}]}
+            done = {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+            payload = sse(head) + sse(more) + sse(done) + b"data: [DONE]\n\n"
+            for i in range(0, len(payload), 37):  # pedaços que cortam os eventos no meio
+                self.wfile.write(payload[i : i + 37])
+                self.wfile.flush()
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    logs: list[str] = []
+    guard = OllamaGuard(f"http://127.0.0.1:{srv.server_address[1]}", log=logs.append).start()
+    try:
+        out = post(guard.url + "/v1/chat/completions", {"model": "m", "messages": convo(1, 10), "stream": True}).decode()
+        args = ""
+        for block in out.split("\n\n"):
+            if block.startswith("data: {"):
+                for call in json.loads(block[6:])["choices"][0]["delta"].get("tool_calls") or []:
+                    args += call["function"].get("arguments", "")
+        assert json.loads(args) == {"query": '"custódia federal"'}  # o Open WebUI recebe um JSON válido
+        assert out.rstrip().endswith("data: [DONE]")
+        assert any("consertei" in line for line in logs)
+    finally:
+        guard.stop()
+        srv.shutdown()

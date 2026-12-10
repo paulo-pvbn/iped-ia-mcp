@@ -59,6 +59,117 @@ def parse_stats(tail: bytes) -> dict[str, float] | None:
     return out
 
 
+def repair_json(text: str) -> str | None:
+    """Conserta argumentos de ferramenta cortados no fim (aspas ou chaves sem fechar). Devolve o texto válido, ou None se não der.
+
+    Só acrescenta caracteres no fim: se o JSON já é válido, devolve igual. Não tenta adivinhar trechos do meio.
+    """
+    try:
+        json.loads(text)
+        return text
+    except ValueError:
+        pass
+    stack: list[str] = []
+    in_str = escaped = False
+    for ch in text:
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch in "}]" and stack:
+            stack.pop()
+    fixed = text + ("\\" if escaped else "") + ('"' if in_str else "") + "".join(reversed(stack))
+    try:
+        json.loads(fixed)
+        return fixed
+    except ValueError:
+        return None
+
+
+class ToolArgsRepair:
+    """Passa a resposta em fluxo (SSE, formato OpenAI) conferindo os argumentos das chamadas de ferramenta.
+
+    Junta os pedaços de `tool_calls[].function.arguments`. No evento que encerra a chamada (`finish_reason`), se o JSON
+    acumulado estiver cortado, injeta antes dele um pedaço com o que falta para fechar. Tudo o mais passa sem mudança.
+    """
+
+    def __init__(self, log: Callable[[str], None] | None = None) -> None:
+        self.buf = b""
+        self.args: dict[int, str] = {}
+        self.log = log or (lambda _m: None)
+        self.fixed = 0
+
+    def feed(self, chunk: bytes) -> bytes:
+        self.buf += chunk
+        out = b""
+        while b"\n\n" in self.buf:
+            event, self.buf = self.buf.split(b"\n\n", 1)
+            out += self._event(event) + b"\n\n"
+        return out
+
+    def flush(self) -> bytes:
+        rest, self.buf = self.buf, b""
+        return rest
+
+    def _event(self, event: bytes) -> bytes:
+        line = event.strip()
+        if not line.startswith(b"data:") or line[5:].strip() == b"[DONE]":
+            return event
+        try:
+            data = json.loads(line[5:])
+            choice = (data.get("choices") or [{}])[0]
+        except (ValueError, AttributeError, IndexError):
+            return event
+        for call in (choice.get("delta") or {}).get("tool_calls") or []:
+            idx = int(call.get("index", 0))
+            part = (call.get("function") or {}).get("arguments")
+            if isinstance(part, str):
+                self.args[idx] = self.args.get(idx, "") + part
+        if not choice.get("finish_reason") or not self.args:
+            return event
+        extra: list[dict[str, Any]] = []
+        for idx, text in self.args.items():
+            if not text.strip():
+                continue
+            fixed = repair_json(text)
+            if fixed is not None and fixed != text and fixed.startswith(text):
+                extra.append({"index": idx, "function": {"arguments": fixed[len(text):]}})
+                self.fixed += 1
+                self.log(f"   Argumento de ferramenta cortado pelo modelo: consertei o fim ({text[-40:]!r}).")
+        self.args = {}
+        if not extra:
+            return event
+        patch = {**data, "choices": [{"index": 0, "delta": {"tool_calls": extra}, "finish_reason": None}]}
+        return b"data: " + json.dumps(patch, ensure_ascii=False).encode() + b"\n\n" + event
+
+
+def repair_body(body: bytes, log: Callable[[str], None]) -> bytes:
+    """Mesmo conserto para a resposta sem fluxo (`message.tool_calls[].function.arguments`)."""
+    try:
+        data = json.loads(body)
+        changed = False
+        for choice in data.get("choices") or []:
+            for call in (choice.get("message") or {}).get("tool_calls") or []:
+                fn = call.get("function") or {}
+                text = fn.get("arguments")
+                if isinstance(text, str) and text.strip():
+                    fixed = repair_json(text)
+                    if fixed is not None and fixed != text:
+                        fn["arguments"] = fixed
+                        changed = True
+                        log(f"   Argumento de ferramenta cortado pelo modelo: consertei o fim ({text[-40:]!r}).")
+        return json.dumps(data, ensure_ascii=False).encode() if changed else body
+    except (ValueError, AttributeError):
+        return body
+
+
 def estimate_tokens(value: Any) -> int:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
     return int(len(text) / CHARS_PER_TOKEN) + 4
@@ -303,10 +414,22 @@ class OllamaGuard:
                 req.wfile.write(data)
             else:
                 tail = b""
+                ctype = (resp.getheader("Content-Type") or "").lower()
+                repair = ToolArgsRepair(self.log) if kind == "openai" and "text/event-stream" in ctype else None
+                if kind == "openai" and "application/json" in ctype:  # resposta sem fluxo: lê inteira e confere os argumentos
+                    whole = resp.read()
+                    tail = whole[-4096:]
+                    req.wfile.write(repair_body(whole, self.log))
+                    self._learn(meta, tail)
+                    return
                 while chunk := resp.read1(8192):
-                    req.wfile.write(chunk)
-                    req.wfile.flush()
                     tail = (tail + chunk)[-4096:]
+                    chunk = repair.feed(chunk) if repair else chunk
+                    if chunk:
+                        req.wfile.write(chunk)
+                        req.wfile.flush()
+                if repair and (rest := repair.flush()):
+                    req.wfile.write(rest)
                 self._learn(meta, tail)
         except (BrokenPipeError, ConnectionResetError):
             pass  # o navegador parou a geração
