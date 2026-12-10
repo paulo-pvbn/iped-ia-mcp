@@ -224,3 +224,23 @@ def test_guard_learns_from_prompt_eval_count_but_never_loosens() -> None:
 
 def sent_chars(payload: dict) -> int:
     return sum(len(m.get("content") or "") for m in payload["messages"])
+
+
+def test_guard_trims_openai_chat_completions_without_touching_system_or_question() -> None:
+    seen: list = []
+    fake = start_fake_ollama(seen)
+    logs: list[str] = []
+    guard = OllamaGuard(f"http://127.0.0.1:{fake.server_address[1]}", default_ctx=8192, log=logs.append).start()
+    try:
+        messages = convo(20, 3000)
+        out = post(guard.url + "/v1/chat/completions", {"model": "m", "messages": messages, "stream": True})
+        assert b'"done": true' in out
+        sent = seen[0]
+        assert "options" not in sent  # formato OpenAI não leva options.num_ctx
+        assert sent["messages"][0] == messages[0]  # prompt de sistema intacto
+        assert any(m.get("content") == "PERGUNTA" for m in sent["messages"])  # a pergunta nunca sai
+        assert sum(len(m.get("content") or "") for m in sent["messages"]) < 20 * 3000
+        assert any("passou" in line for line in logs)
+    finally:
+        guard.stop()
+        fake.shutdown()

@@ -23,6 +23,7 @@ import threading
 import time
 from pathlib import Path
 
+from iped_mcp import llm_backends as llm
 from iped_mcp.localnet import open_local
 from iped_mcp.ollama_guard import OllamaGuard
 from iped_mcp.tools_catalog import DEFAULT, build_filter, normalize
@@ -351,11 +352,13 @@ def quiet_background_tasks(base: str, token: str) -> list[str]:
 
 def provision_open_webui(
     base_url: str, mcp_url: str, mcp_token: str, system_prompt: str, model: str = "", tools: object = None, num_ctx: int = 0,
-    ollama_url: str = "",
+    ollama_url: str = "", openai_url: str = "", engine: str = "ollama",
 ) -> tuple[bool, str]:  # fmt: skip
     """Deixa o Open WebUI pronto: servidor MCP do IPED cadastrado e o modelo "Analista IPED" (prompt + ferramenta ligada).
 
     Só funciona em Open WebUI iniciado sem login por este programa. Devolve (ok, mensagem).
+    Com `engine="strata"`, `openai_url` (guarda de contexto em /v1) vira a conexão compatível com OpenAI, a do Ollama
+    (`ollama_url`) é mantida e o modelo base é o do Strata, sem os parâmetros que só o Ollama entende.
     """
     import urllib.error
 
@@ -369,7 +372,10 @@ def provision_open_webui(
             current = _api("GET", f"{base}/ollama/config", None, token) or {}
             _api("POST", f"{base}/ollama/config/update",
                  {"ENABLE_OLLAMA_API": True, "OLLAMA_BASE_URLS": [ollama_url], "OLLAMA_API_CONFIGS": {"0": (current.get("OLLAMA_API_CONFIGS") or {}).get("0", {})}}, token)  # fmt: skip
-        if ollama_url:  # conexões locais compatíveis com OpenAI que sobraram de versões antigas (ex.: 127.0.0.1:4321) só geram erro e lentidão
+        if engine == "strata" and openai_url:  # a configuração salva prevalece sobre a variável de ambiente: grava pela API do administrador
+            _api("POST", f"{base}/openai/config/update",
+                 {"ENABLE_OPENAI_API": True, "OPENAI_API_BASE_URLS": [openai_url], "OPENAI_API_KEYS": [llm.STRATA_KEY], "OPENAI_API_CONFIGS": {}}, token)  # fmt: skip
+        elif ollama_url:  # conexões locais compatíveis com OpenAI que sobraram de versões antigas (ex.: 127.0.0.1:4321) só geram erro e lentidão
             try:
                 oc = _api("GET", f"{base}/openai/config", None, token) or {}
                 urls = list(oc.get("OPENAI_API_BASE_URLS") or [])
@@ -402,13 +408,13 @@ def provision_open_webui(
         items = listed.get("data", []) if isinstance(listed, dict) else (listed or [])
         bases = [m for m in items if not m.get("preset") and m.get("id") != PRESET_ID]
         chosen = next((m for m in bases if model and m.get("id") == model), None)
-        chosen = chosen or next((m for m in bases if m.get("owned_by") == "ollama"), None) or (bases[0] if bases else None)
+        owner = "openai" if engine == "strata" else "ollama"
+        chosen = chosen or next((m for m in bases if m.get("owned_by") == owner), None) or (bases[0] if bases else None)
         if chosen is None:
-            return False, "o Open WebUI não lista nenhum modelo (o Ollama está aberto e tem modelo baixado?)"
-        params = {
-            "system": system_prompt, "function_calling": "native", "num_ctx": max(4096, int(num_ctx or NUM_CTX)), "keep_alive": "30m",
-            "temperature": TEMPERATURE, "top_p": TOP_P,
-        }  # fmt: skip
+            return False, "o Open WebUI não lista nenhum modelo (o " + ("Strata" if engine == "strata" else "Ollama") + " está aberto e tem modelo?)"
+        params = {"system": system_prompt, "function_calling": "native", "temperature": TEMPERATURE, "top_p": TOP_P}
+        if engine != "strata":  # num_ctx e keep_alive só existem no Ollama
+            params.update(num_ctx=max(4096, int(num_ctx or NUM_CTX)), keep_alive="30m")
         form = {
             "id": PRESET_ID,
             "base_model_id": chosen["id"],
@@ -793,6 +799,17 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
                 say(f"   AVISO: a Web API '{sid}' está no ar, mas SEM nenhum caso registrado (resposta: {raw}). O chat vai responder que não há dados. "
                     "Confira a pasta do caso escolhida e as mensagens acima do IPED.", err=True)
 
+        motor = llm.normalize_mode(getattr(args, "motor", "") or cfg.get("motor_ia", ""))
+        strata_found = None
+        if motor in ("auto", "strata"):
+            strata_found = llm.detect_strata()
+            if motor == "strata" and strata_found is None:
+                say("ERRO: " + llm.STRATA_ONLY_MESSAGE.format(url=llm.STRATA_URL), err=True)
+                return 1
+        engine = "strata" if strata_found else "ollama"
+        explicit_ctx = int(getattr(args, "num_ctx", 0) or 0)
+        ctx = explicit_ctx or ((strata_found.ctx or llm.STRATA_DEFAULT_CTX) if strata_found else NUM_CTX)
+        say(f"Motor de IA: {'Strata (' + strata_found.url + ')' if strata_found else 'Ollama (' + args.ollama_url + ')'}  [escolha: {motor}]")
         token = "" if args.no_token else secrets.token_urlsafe(24)
         wanted = args.mcp_port
         args.mcp_port = free_port(wanted)
@@ -802,7 +819,7 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
         env.pop("IPED_MCP_ALLOW_DESTRUCTIVE", None)  # remover marcadores se faz no próprio IPED: tools destrutivas sempre desligadas
         env.pop("IPED_URL", None)  # IPED_URL e IPED_ENDPOINTS juntas são erro no MCP
         with_local_no_proxy(env)  # o MCP fala com as Web APIs do IPED em 127.0.0.1: sem isso o proxy da rede intercepta (407) e o MCP vê 0 casos
-        env["IPED_MCP_TEXT_CHARS"] = str(text_chars_for(int(getattr(args, "num_ctx", 0) or NUM_CTX)))  # leituras curtas: cabem no contexto
+        env["IPED_MCP_TEXT_CHARS"] = str(text_chars_for(ctx))  # leituras curtas: cabem no contexto
         env["FASTMCP_CHECK_FOR_UPDATES"] = "off"  # sem consulta à internet na subida (pode demorar em rede restrita)
         if token:
             env["IPED_MCP_TOKEN"] = token
@@ -836,32 +853,40 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
 
         from iped_mcp import installers as ins  # aqui dentro: installers também importa este módulo
 
-        ready = ins.ensure_ollama_running(ins.Ops(lambda m: say("   " + m)))
-        tags: list[str] = []
-        if ready.ok:
-            try:
-                tags = [m["name"] for m in (_api("GET", args.ollama_url.rstrip("/") + "/api/tags", None, None, 6) or {}).get("models", [])]
-            except Exception:  # noqa: BLE001
-                tags = []
-        if not tags:
-            say("ERRO: " + (ready.message if not ready.ok else "o Ollama está aberto, mas não tem nenhum modelo baixado."), err=True)
-            say("Volte à etapa IA do programa e use 'Baixar e usar' (ou, com o Ollama aberto, rode: ollama pull qwen3:8b).", err=True)
-            return 1
-        ctx = int(getattr(args, "num_ctx", 0) or NUM_CTX)
+        if engine == "strata":
+            tags = list(strata_found.models) if strata_found else []
+        else:
+            ready = ins.ensure_ollama_running(ins.Ops(lambda m: say("   " + m)))
+            tags = []
+            if ready.ok:
+                try:
+                    tags = [m["name"] for m in (_api("GET", args.ollama_url.rstrip("/") + "/api/tags", None, None, 6) or {}).get("models", [])]
+                except Exception:  # noqa: BLE001
+                    tags = []
+            if not tags:
+                if motor == "auto":
+                    say("ERRO: " + llm.NONE_MESSAGE, err=True)
+                else:
+                    say("ERRO: " + (ready.message if not ready.ok else "o Ollama está aberto, mas não tem nenhum modelo baixado."), err=True)
+                say("Volte à etapa IA do programa e use 'Baixar e usar' (ou, com o Ollama aberto, rode: ollama pull qwen3:8b).", err=True)
+                return 1
         STATS_PATH.unlink(missing_ok=True)  # números de uma execução anterior não valem
-        guard = OllamaGuard(args.ollama_url, port=free_port(GUARD_PORT), default_ctx=ctx, log=lambda m: say(f"   [contexto] {m}"), stats_path=STATS_PATH).start()
+        upstream = strata_found.url if engine == "strata" and strata_found else args.ollama_url
+        guard = OllamaGuard(upstream, port=free_port(GUARD_PORT), default_ctx=ctx, log=lambda m: say(f"   [contexto] {m}"), stats_path=STATS_PATH).start()
         guards.append(guard)
-        say(f"   Guarda de contexto no ar em {guard.url} (Ollama em {args.ollama_url}).")
+        say(f"   Guarda de contexto no ar em {guard.url} ({'Strata' if engine == 'strata' else 'Ollama'} em {upstream}).")
         webui_url = f"http://127.0.0.1:{args.webui_port}"
         prompt_text, prompt_file = load_prompt()
         setup = {
             "mcp_url": f"http://127.0.0.1:{args.mcp_port}/mcp",
             "mcp_token": token or "",
             "system_prompt": prompt_text,
-            "model": getattr(args, "modelo", "") or "",
+            "model": (strata_found.models[0] if strata_found else getattr(args, "modelo", "") or ""),  # --modelo é uma etiqueta do Ollama
             "tools": normalize(getattr(args, "ferramentas", "") or "") or list(DEFAULT),
             "num_ctx": int(getattr(args, "num_ctx", 0) or 0),
-            "ollama_url": guard.url,
+            "ollama_url": args.ollama_url if engine == "strata" else guard.url,
+            "openai_url": guard.url + "/v1" if engine == "strata" else "",
+            "engine": engine,
         }
         if not args.no_webui:
             running = running_open_webui(args.webui_port)
@@ -874,7 +899,11 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
                 say(f"[3/3] Subindo o Open WebUI ({' '.join(webui_cmd)}); a primeira vez demora…")
                 OPENWEBUI_HOME.mkdir(parents=True, exist_ok=True)
                 wenv = dict(os.environ, DATA_DIR=str(OPENWEBUI_HOME / "data-local"), WEBUI_AUTH="False")  # sem login: só 127.0.0.1
-                wenv["OLLAMA_BASE_URL"] = guard.url
+                if engine == "strata":
+                    wenv["OLLAMA_BASE_URL"] = args.ollama_url  # o Ollama continua disponível no seletor de modelos (sem a guarda)
+                    wenv.update(llm.openai_env(guard.url + "/v1"))
+                else:
+                    wenv["OLLAMA_BASE_URL"] = guard.url
                 # Busca em documentos (RAG) do Open WebUI usaria um modelo local baixado do HuggingFace; aponta para o Ollama
                 # (só vale numa instalação nova do Open WebUI: configurações já gravadas no banco dele prevalecem).
                 wenv.setdefault("RAG_EMBEDDING_ENGINE", "ollama")

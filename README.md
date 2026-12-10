@@ -219,7 +219,17 @@ baixam o instalador oficial; o resultado só conta como certo depois de conferir
 `%APPDATA%\iped-ia-mcp\instalacao.log`. O modelo só é baixado depois que o Ollama está respondendo. Os endereços de download
 **não foram testados em um Windows real**.
 
-**Fonte de IA: só o Ollama (v1.3.0).** A IA roda no Ollama, neste computador. Se ele não estiver instalado, o programa tenta instalar sozinho (winget; se não der, baixa o instalador oficial e roda em modo silencioso).
+**Motor de IA: Strata primeiro, Ollama como alternativa (v1.4.0).** Ao iniciar o chat, o programa procura o
+[Strata](https://github.com/Niko1221/Strata) em `http://127.0.0.1:8080/v1/models` (3 s). A etapa **IA** tem o campo **Motor de IA**:
+- **Automático** (padrão): usa o Strata se ele responder com pelo menos um modelo; senão usa o Ollama, como antes.
+- **Somente Strata**: se ele não responder, o chat não inicia e a mensagem explica o que abrir.
+- **Somente Ollama**: ignora o Strata, mesmo aberto.
+Com o Strata, o Open WebUI recebe uma conexão compatível com OpenAI (pela guarda de contexto, que também trata `/v1/chat/completions`) e mantém a do Ollama;
+o "Analista IPED" usa o modelo do Strata, sem os parâmetros que só o Ollama entende (`num_ctx`, `keep_alive`). A janela de contexto vem do que o Strata informar; sem isso vale 32768.
+O Strata **não** é instalado pelo programa (a etapa IA mostra se foi encontrado). Tudo continua só em `127.0.0.1`. A escolha fica em `%APPDATA%\iped-ia-mcp\config.json` (`motor_ia`) ou em `--motor auto|strata|ollama`.
+**Não validado ainda** com o Strata real: se ele executa as ferramentas do MCP (tool calling) e qual é a janela de contexto de cada modelo. Trocar de motor no meio da conversa não é automático: os modelos dos dois aparecem no seletor do Open WebUI.
+
+**Fonte de IA no Ollama (v1.3.0).** A IA roda no Ollama, neste computador. Se ele não estiver instalado, o programa tenta instalar sozinho (winget; se não der, baixa o instalador oficial e roda em modo silencioso).
 Se a instalação automática falhar, abre-se um **passo a passo manual** (baixar o `OllamaSetup.exe` em https://ollama.com/download/windows, instalar, abrir o Ollama e clicar em "Verificar de novo"), com botão para abrir a página.
 Na etapa **Assistente de IA** há quatro **modelos prontos** (Leve `qwen3:4b`, Equilibrado `qwen3:8b`, Potente `qwen3:14b`, Máximo `qwen3:30b`; tamanhos aproximados de 2,5 a 19 GB). O botão **Baixar e usar** instala o Ollama se faltar,
 baixa o modelo (com tentativas e andamento) e já o seleciona; a Dependências sugere o mais adequado à memória da sua placa. Se o download falhar, aparece o roteiro com o comando `ollama pull <modelo>`.

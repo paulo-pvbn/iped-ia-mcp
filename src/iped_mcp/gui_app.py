@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from iped_mcp import deps, gui, netcheck, progress, sysmon, ui_theme, widgets
+from iped_mcp import deps, gui, llm_backends as llm, netcheck, progress, sysmon, ui_theme, widgets
 from iped_mcp import installers as ins
 from iped_mcp import tuning
 from iped_mcp import hardware as hw
@@ -500,7 +500,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
     def step_ia(self) -> None:
         ttk = self.ttk
-        self.subtitle.configure(text="Modelo local (Ollama) e ferramentas que a IA pode usar no caso. Nada sai do seu computador.")
+        self.subtitle.configure(text="Motor local (Strata ou Ollama) e ferramentas que a IA pode usar no caso. Nada sai do seu computador.")
         box = ttk.Frame(self.form)
         box.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         box.columnconfigure(0, weight=1)
@@ -569,6 +569,40 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
         self.txt_contexto.bind("<FocusOut>", save_context)
         self.txt_contexto.bind("<KeyRelease>", save_context)
+
+        eng = ttk.Frame(self.form)
+        eng.grid(row=4, column=0, sticky="ew", pady=(16, 0))
+        eng.columnconfigure(0, weight=1)
+        ttk.Label(eng, text="Motor de IA", font=self.f["bold"]).grid(row=0, column=0, sticky="w", pady=(0, 6))
+        saved_mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        self.var_motor = self.tk.StringVar(value=llm.MODE_LABELS[saved_mode])
+        cmb_motor = ttk.Combobox(eng, textvariable=self.var_motor, values=[llm.MODE_LABELS[m] for m in llm.MODES], state="readonly")
+        cmb_motor.grid(row=1, column=0, sticky="ew")
+        self.strata_note = ttk.Label(eng, text="Procurando o Strata…", style="Muted.TLabel", justify="left")
+        self.strata_note.grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.wraps.append(self.strata_note)
+
+        def save_motor(_e=None) -> None:
+            chosen = next((m for m in llm.MODES if llm.MODE_LABELS[m] == self.var_motor.get()), "auto")
+            cfg = wl.load_config()
+            cfg["motor_ia"] = chosen
+            wl.save_config(cfg)
+
+        cmb_motor.bind("<<ComboboxSelected>>", save_motor)
+
+        def probe_strata() -> None:
+            text = llm.status_text(llm.detect_strata())
+
+            def show() -> None:
+                try:
+                    if self.strata_note.winfo_exists():
+                        self.strata_note.configure(text=text)
+                except Exception:  # noqa: BLE001, S110
+                    pass
+
+            self.root.after(0, show)
+
+        threading.Thread(target=probe_strata, daemon=True).start()
 
         pre = ttk.Frame(self.form)
         pre.grid(row=3, column=0, sticky="ew", pady=(16, 0))
@@ -805,12 +839,13 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self._paint_run()
             return
         self.collect()
-        err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR else "")
+        strata_ok = wl.load_config().get("motor_ia", "auto") != "ollama" and llm.detect_strata() is not None  # com o Strata no ar não há modelo do Ollama a escolher
+        err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR and not strata_ok else "")
         if err:
             self.messagebox.showwarning(APP_TITLE, err or "")
             return
 
-        if self.state.task != wz.ABRIR and self._offer_model_download():
+        if self.state.task != wz.ABRIR and not strata_ok and self._offer_model_download():
             return
 
         def start() -> None:

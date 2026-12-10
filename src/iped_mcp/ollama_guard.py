@@ -6,6 +6,9 @@ Qwen então falha com "No user query found in messages" e o relatório final nun
 
 A guarda recebe as chamadas `/api/chat` do Open WebUI, confere o tamanho estimado, encurta resultados de
 ferramentas antigos (a pergunta e o prompt de sistema nunca saem) e repassa ao Ollama. O resto das rotas passa direto.
+
+O mesmo vale para `/v1/chat/completions` (formato OpenAI, usado pelo Strata): as mensagens têm o mesmo formato
+(papel `tool`), mas não há `options.num_ctx`; vale a janela informada em `default_ctx`.
 Cada chamada vira uma linha de log: é a prova de quanto contexto está sendo usado.
 
 A conta de tokens é uma estimativa (caracteres / 3). Para não depender dela, a guarda se corrige sozinha: (1) se o Ollama
@@ -38,6 +41,8 @@ MAX_RATIO = 4.0
 _EVAL_COUNT = re.compile(rb'"prompt_eval_count"\s*:\s*(\d+)')
 _GEN_COUNT = re.compile(rb'"eval_count"\s*:\s*(\d+)')
 _GEN_NS = re.compile(rb'"eval_duration"\s*:\s*(\d+)')
+_PROMPT_TOKENS = re.compile(rb'"prompt_tokens"\s*:\s*(\d+)')  # formato OpenAI (campo usage, quando o servidor o envia)
+CHAT_PATHS = {"/api/chat": "ollama", "/v1/chat/completions": "openai"}
 STATS_NAME = "uso-contexto.json"
 
 
@@ -190,7 +195,7 @@ class OllamaGuard:
         self.server.server_close()
 
     # -- internos --------------------------------------------------------------------------------------
-    def _adjust(self, body: bytes, attempt: int = 0) -> tuple[bytes, dict[str, Any] | None]:
+    def _adjust(self, body: bytes, attempt: int = 0, openai: bool = False) -> tuple[bytes, dict[str, Any] | None]:
         try:
             data = json.loads(body)
         except ValueError:
@@ -200,7 +205,7 @@ class OllamaGuard:
             return body, None
         options = data.get("options") if isinstance(data.get("options"), dict) else {}
         num_ctx = int(options.get("num_ctx") or self.default_ctx)
-        if not options.get("num_ctx"):  # sem janela explícita o Ollama usaria a padrão (pequena): fixa a nossa
+        if not openai and not options.get("num_ctx"):  # sem janela explícita o Ollama usaria a padrão (pequena): fixa a nossa
             data["options"] = {**options, "num_ctx": num_ctx}
         model = str(data.get("model", "?"))
         ratio = self.ratios.get(model, 1.0)
@@ -227,7 +232,7 @@ class OllamaGuard:
 
     def _learn(self, meta: dict[str, Any] | None, tail: bytes) -> None:
         self._record(meta, tail)
-        found = _EVAL_COUNT.findall(tail)
+        found = _EVAL_COUNT.findall(tail) or _PROMPT_TOKENS.findall(tail)
         if not meta or not found or meta["raw"] <= 0:
             return
         real = int(found[-1])
@@ -249,15 +254,16 @@ class OllamaGuard:
 
     def _handle(self, req: BaseHTTPRequestHandler, body: bytes) -> None:
         path = req.path
-        chat = req.command == "POST" and path.split("?")[0] == "/api/chat"
+        kind = CHAT_PATHS.get(path.split("?")[0]) if req.command == "POST" else None
+        chat = kind is not None
         attempt = 0
         while True:
-            sent, meta = self._adjust(body, attempt) if chat else (body, None)
+            sent, meta = self._adjust(body, attempt, kind == "openai") if chat else (body, None)
             try:
                 conn, resp = self._upstream(req, path, sent)
             except OSError as exc:
-                self.log(f"Ollama não respondeu em {self.up_host}:{self.up_port} ({exc})")
-                msg = json.dumps({"error": f"Ollama indisponível: {exc}"}).encode()
+                self.log(f"O motor de IA não respondeu em {self.up_host}:{self.up_port} ({exc})")
+                msg = json.dumps({"error": f"Motor de IA indisponível: {exc}"}).encode()
                 req.send_response(502)
                 req.send_header("Content-Type", "application/json")
                 req.end_headers()
@@ -267,7 +273,7 @@ class OllamaGuard:
             if resp.status >= 400:  # erros são curtos: lê tudo e registra antes de responder
                 data = resp.read()
                 text = data.decode("utf-8", "replace")
-                self.log(f"Ollama respondeu {resp.status} em {path}: {text[:300]}")
+                self.log(f"O motor respondeu {resp.status} em {path}: {text[:300]}")
                 if meta and resp.status == 500 and "no user query" in text.lower() and attempt < MAX_RETRIES:
                     conn.close()
                     attempt += 1
