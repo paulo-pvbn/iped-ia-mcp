@@ -41,6 +41,8 @@ MAX_RATIO = 4.0
 _EVAL_COUNT = re.compile(rb'"prompt_eval_count"\s*:\s*(\d+)')
 _GEN_COUNT = re.compile(rb'"eval_count"\s*:\s*(\d+)')
 _GEN_NS = re.compile(rb'"eval_duration"\s*:\s*(\d+)')
+_OVER_CTX = re.compile(r"prompt \((\d+) tokens\)")  # recusa do Strata: "request exceeds the context window: prompt (N tokens) leaves no room…"
+OPENAI_RATIO = 1.25  # sem `usage` na resposta a guarda não aprende; começa mais folgada no formato OpenAI
 _PROMPT_TOKENS = re.compile(rb'"prompt_tokens"\s*:\s*(\d+)')  # formato OpenAI (campo usage, quando o servidor o envia)
 CHAT_PATHS = {"/api/chat": "ollama", "/v1/chat/completions": "openai"}
 STATS_NAME = "uso-contexto.json"
@@ -208,7 +210,7 @@ class OllamaGuard:
         if not openai and not options.get("num_ctx"):  # sem janela explícita o Ollama usaria a padrão (pequena): fixa a nossa
             data["options"] = {**options, "num_ctx": num_ctx}
         model = str(data.get("model", "?"))
-        ratio = self.ratios.get(model, 1.0)
+        ratio = self.ratios.get(model, OPENAI_RATIO if openai else 1.0)
         fitted, info = fit_messages(messages, num_ctx, data.get("tools"), ratio)
         data["messages"] = fitted
         if attempt == 0:
@@ -274,6 +276,15 @@ class OllamaGuard:
                 data = resp.read()
                 text = data.decode("utf-8", "replace")
                 self.log(f"O motor respondeu {resp.status} em {path}: {text[:300]}")
+                over = _OVER_CTX.search(text) if meta and "exceeds the context window" in text.lower() else None
+                if over and attempt < MAX_RETRIES and meta["raw"] > 0:  # o motor contou mais tokens que a estimativa: aprende o fator e refaz encurtando
+                    conn.close()
+                    attempt += 1
+                    model = meta["model"]
+                    seen = int(over.group(1)) / meta["raw"] * 1.05
+                    self.ratios[model] = min(MAX_RATIO, max(self.ratios.get(model, 1.0) * RETRY_FACTOR, seen))
+                    self.log(f"   O motor contou {over.group(1)} tokens (estimei ~{int(meta['raw'])}): refazendo com fator {self.ratios[model]:.2f} (tentativa {attempt + 1} de {MAX_RETRIES + 1}).")
+                    continue
                 if meta and resp.status == 500 and "no user query" in text.lower() and attempt < MAX_RETRIES:
                     conn.close()
                     attempt += 1
