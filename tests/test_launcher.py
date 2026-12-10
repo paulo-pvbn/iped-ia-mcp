@@ -510,3 +510,11 @@ def test_strata_model_choice_uses_saved_model_when_still_listed():
     assert launcher._strata_model(found, {"modelo_strata": "qwen-b"}) == "qwen-b"
     assert launcher._strata_model(found, {"modelo_strata": "sumiu"}) == "qwen-a"  # não está mais na lista: o primeiro
     assert launcher._strata_model(found, {}) == "qwen-a"
+
+
+def test_review_shows_strata_model_instead_of_ollama_model():
+    from iped_mcp import wizard as wz
+
+    state = wz.State(task=wz.CHAT, iped="I", destino="D", modelo="qwen3.8:27b")
+    assert dict(wz.review(state))["Modelo de IA"] == "qwen3.8:27b"
+    assert dict(wz.review(state, "Strata: qwen4-35b"))["Modelo de IA"] == "Strata: qwen4-35b"

@@ -357,6 +357,17 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             threading.Thread(target=self.refresh_status, args=(self.state.iped,), daemon=True).start()
         self.render()
 
+    def _review_model(self) -> str | None:
+        """Texto da linha "Modelo de IA" na revisão: com o Strata em uso, o modelo dele (não o do Ollama). None = o do Ollama."""
+        mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        found = getattr(self, "_strata", None)
+        if mode == "strata" or (mode == "auto" and found is not None):
+            chosen = wl.load_config().get("modelo_strata", "")
+            if found is not None and chosen not in found.models:
+                chosen = found.models[0]
+            return f"Strata: {chosen}" if chosen else "Strata: o modelo carregado nele"
+        return None
+
     def _strata_covers_model(self) -> bool:
         """O motor escolhido é o Strata (ou o automático achou o Strata no ar): o campo de modelo do Ollama não é exigido."""
         motor = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
@@ -727,7 +738,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         card = ttk.Frame(self.form, style="Card.TFrame", padding=(20, 16))
         card.grid(row=0, column=0, sticky="ew")
         card.columnconfigure(1, weight=1)
-        for n, (label, value) in enumerate(wz.review(self.state)):
+        for n, (label, value) in enumerate(wz.review(self.state, self._review_model())):
             ttk.Label(card, text=label, style="CardMuted.TLabel").grid(row=n, column=0, sticky="nw", pady=4, padx=(0, 24))
             val = ttk.Label(card, text=value or "—", style="Card.TLabel", justify="left")
             val.grid(row=n, column=1, sticky="w", pady=4)

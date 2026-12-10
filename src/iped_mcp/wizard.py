@@ -212,7 +212,8 @@ def _same_or_inside(path: Path, parent: Path) -> bool:
         return False
 
 
-def review(state: State) -> list[tuple[str, str]]:
+def review(state: State, model: str | None = None) -> list[tuple[str, str]]:
+    """Linhas da revisão. `model` troca o texto da linha do modelo (ex.: "Strata: qwen…") quando não é o do Ollama."""
     rows = [("Tarefa", next(k for k, v in TASKS.items() if v == state.task))]
     if state.task != ABRIR:
         rows.append(("Pasta do IPED", state.iped))
@@ -220,7 +221,7 @@ def review(state: State) -> list[tuple[str, str]]:
         rows += [("Evidências", state.origem), ("Perfil", state.profile or "padrão do IPED")]
     rows.append((destino_label(state.task)[0].split(" (")[0], state.destino))
     if state.task != ABRIR:
-        rows.append(("Modelo de IA", state.modelo or "—"))
+        rows.append(("Modelo de IA", model if model is not None else state.modelo or "—"))
     return rows
 
 
