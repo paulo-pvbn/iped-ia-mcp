@@ -153,3 +153,13 @@ def test_strata_makes_ollama_and_model_optional_in_dependencies() -> None:
     assert without["strata"].status == dp.OPTIONAL and without["ollama"].required and without["model"].required
     only = by_key(E(None, "strata"))
     assert only["strata"].required and only["strata"].status == dp.MISSING and not only["ollama"].required
+
+
+def test_detect_strata_tries_terminal_and_app_ports(monkeypatch) -> None:
+    app = serve(STRATA_ROUTES)
+    try:
+        monkeypatch.setattr(llm, "STRATA_URLS", ("http://127.0.0.1:9", url(app)))
+        got = llm.detect_strata()
+        assert got is not None and got.url == url(app)
+    finally:
+        app.shutdown()

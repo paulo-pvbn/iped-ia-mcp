@@ -220,7 +220,7 @@ baixam o instalador oficial; o resultado só conta como certo depois de conferir
 **não foram testados em um Windows real**.
 
 **Motor de IA: Strata primeiro, Ollama como alternativa (v1.4.0).** Ao iniciar o chat, o programa procura o
-[Strata](https://github.com/Niko1221/Strata) em `http://127.0.0.1:8080/v1/models` (3 s). A etapa **IA** tem o campo **Motor de IA**:
+[Strata](https://github.com/Niko1221/Strata) em `http://127.0.0.1:8080` (terminal, `strata launch`) e `http://127.0.0.1:47831` (aplicativo de janela), `/v1/models`, 3 s cada. A etapa **IA** tem o campo **Motor de IA**:
 - **Automático** (padrão): usa o Strata se ele responder com pelo menos um modelo; senão usa o Ollama, como antes.
 - **Somente Strata**: se ele não responder, o chat não inicia e a mensagem explica o que abrir.
 - **Somente Ollama**: ignora o Strata, mesmo aberto.

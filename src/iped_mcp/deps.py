@@ -315,10 +315,10 @@ def check_all(iped_root: str = "", ollama_url: str = "http://127.0.0.1:11434", e
         names = list(getattr(strata, "models", []))
         out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", OK, f"Em execução: {', '.join(names[:3])}{'…' if len(names) > 3 else ''}"))
     elif mode == "strata":
-        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", MISSING, "Não encontrado em http://127.0.0.1:8080", required=True,
+        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", MISSING, "Não encontrado (ou sem modelo carregado) em 8080 nem em 47831", required=True,
                        why="Abra o Strata (ou rode 'strata launch') e clique em 'Verificar de novo'. Instalação: https://github.com/Niko1221/Strata"))  # fmt: skip
     elif mode == "auto":
-        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", OPTIONAL, "Não encontrado em http://127.0.0.1:8080: o Ollama será usado",
+        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", OPTIONAL, "Não encontrado (ou sem modelo carregado): o Ollama será usado",
                        why="Opcional. Instalação: https://github.com/Niko1221/Strata (o programa não instala o Strata)."))  # fmt: skip
     models = env.ollama_models(ollama_url)
     exe = env.ollama_exe()

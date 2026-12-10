@@ -21,7 +21,9 @@ from typing import Any
 
 from iped_mcp.localnet import open_local
 
-STRATA_URL = "http://127.0.0.1:8080"
+STRATA_URL = "http://127.0.0.1:8080"  # `strata launch` (terminal)
+STRATA_APP_URL = "http://127.0.0.1:47831"  # aplicativo de janela (a tela API do Strata mostra esta URL base)
+STRATA_URLS = (STRATA_URL, STRATA_APP_URL)
 OLLAMA_URL = "http://127.0.0.1:11434"
 STRATA_INSTALL_URL = "https://github.com/Niko1221/Strata"
 STRATA_DEFAULT_CTX = 131072  # janela padrão informada pelo usuário (128k); o que o servidor informar em /v1/models prevalece
@@ -34,7 +36,7 @@ NONE_MESSAGE = (
     "e o Ollama não está aberto ou não tem modelo baixado. Abra o Strata ou o Ollama e tente de novo."
 )
 STRATA_ONLY_MESSAGE = (
-    "O motor escolhido é o Strata, mas ele não respondeu em {url} com nenhum modelo. "
+    "O motor escolhido é o Strata, mas ele não respondeu com nenhum modelo em {url}. Carregue um modelo no Strata. "
     "Abra o Strata (ou rode 'strata launch' e confira com 'strata launch --status') e tente de novo, "
     "ou escolha 'Automático' na etapa IA para usar o Ollama."
 )
@@ -79,8 +81,13 @@ def _ctx_from(entry: dict[str, Any]) -> int:
     return 0
 
 
-def detect_strata(url: str = STRATA_URL, timeout: float = PROBE_TIMEOUT) -> Backend | None:
-    """Strata no ar com modelo: ``GET /v1/models`` (formato OpenAI). ``None`` se não responder ou não listar modelo."""
+def detect_strata(url: str | None = None, timeout: float = PROBE_TIMEOUT) -> Backend | None:
+    """Strata no ar com modelo: ``GET /v1/models`` (formato OpenAI). ``None`` se não responder ou não listar modelo.
+
+    Sem `url`, tenta o endereço do terminal (8080) e o do aplicativo de janela (47831).
+    """
+    if url is None:
+        return next((found for u in STRATA_URLS if (found := detect_strata(u, timeout))), None)
     try:
         data = _get_json(url.rstrip("/") + "/v1/models", timeout)
     except Exception:  # noqa: BLE001
@@ -117,7 +124,7 @@ def choose(
         if found is not None:
             return found, ""
         if mode == "strata":
-            return None, STRATA_ONLY_MESSAGE.format(url=STRATA_URL)
+            return None, STRATA_ONLY_MESSAGE.format(url=" e ".join(STRATA_URLS))
     found = ollama()
     if found is not None:
         return found, ""
@@ -132,5 +139,5 @@ def openai_env(openai_url: str, key: str = STRATA_KEY) -> dict[str, str]:
 def status_text(found: Backend | None) -> str:
     """Linha curta para a janela: Strata detectado ou não."""
     if found is None:
-        return f"Strata: não encontrado em {STRATA_URL}. Para instalar: {STRATA_INSTALL_URL}"
+        return f"Strata: não encontrado (ou sem modelo carregado) em 8080 nem em 47831. Para instalar: {STRATA_INSTALL_URL}"
     return f"Strata: detectado ({len(found.models)} modelo(s): {', '.join(found.models[:3])})."

@@ -804,7 +804,7 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
         if motor in ("auto", "strata"):
             strata_found = llm.detect_strata()
             if motor == "strata" and strata_found is None:
-                say("ERRO: " + llm.STRATA_ONLY_MESSAGE.format(url=llm.STRATA_URL), err=True)
+                say("ERRO: " + llm.STRATA_ONLY_MESSAGE.format(url=" e ".join(llm.STRATA_URLS)), err=True)
                 return 1
         engine = "strata" if strata_found else "ollama"
         explicit_ctx = int(getattr(args, "num_ctx", 0) or 0)
