@@ -511,7 +511,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         self.model_note = ttk.Label(box, text="", style="Muted.TLabel", justify="left")
         self.model_note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.wraps.append(self.model_note)
-        ttk.Label(box, text="Não tem modelo? Baixe um pronto (uma vez só, precisa de internet):", style="Muted.TLabel").grid(row=3, column=0, columnspan=2, sticky="w", pady=(12, 4))
+        ttk.Label(box, text="Sem Strata: baixe um modelo pronto para o Ollama (uma vez só, precisa de internet):", style="Muted.TLabel").grid(row=3, column=0, columnspan=2, sticky="w", pady=(12, 4))
         labels = [f"{x.label} — {x.tag} ({x.size})" for x in deps.MODEL_PRESETS]
         self.preset_var = self.tk.StringVar(value=labels[0])
         self.cmb_preset = ttk.Combobox(box, textvariable=self.preset_var, values=labels, state="readonly")
@@ -524,6 +524,13 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         self.cmb_preset.bind("<<ComboboxSelected>>", lambda _e: self.preset_note.configure(text=deps.MODEL_PRESETS[labels.index(self.preset_var.get())].note))
 
         def hint(*_a) -> None:
+            strata = getattr(self, "_strata", None)
+            if strata is not None and llm.normalize_mode(wl.load_config().get("motor_ia", "")) != "ollama":
+                self.model_note.configure(
+                    text=f"Strata em uso: o modelo é o que está carregado nele ({', '.join(strata.models[:2])}). Este campo e o download abaixo valem só para o Ollama (alternativa).",
+                    style="Muted.TLabel",
+                )
+                return
             warn = gui.big_model_hint(self.vars["modelo"].get())
             if warn:
                 self.model_note.configure(text="⚠  " + warn, style="Warn.TLabel")
@@ -587,13 +594,20 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             cfg = wl.load_config()
             cfg["motor_ia"] = chosen
             wl.save_config(cfg)
+            hint()
 
         cmb_motor.bind("<<ComboboxSelected>>", save_motor)
 
         def probe_strata() -> None:
-            text = llm.status_text(llm.detect_strata())
+            found = llm.detect_strata()
+            text = llm.status_text(found)
 
             def show() -> None:
+                self._strata = found
+                try:
+                    hint()  # com o Strata no ar, o aviso de "modelo grande" do Ollama não se aplica
+                except Exception:  # noqa: BLE001, S110
+                    pass
                 try:
                     if self.strata_note.winfo_exists():
                         self.strata_note.configure(text=text)
