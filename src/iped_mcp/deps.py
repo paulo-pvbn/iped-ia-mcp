@@ -105,6 +105,17 @@ class Env:
         except OSError:
             return False
 
+    def strata(self) -> object | None:
+        """O Strata (motor de IA prioritário) respondendo com modelo, ou None."""
+        from iped_mcp import llm_backends as llm
+
+        return llm.detect_strata()
+
+    def motor_mode(self) -> str:
+        from iped_mcp import llm_backends as llm
+
+        return llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+
     def ollama_models(self, url: str) -> list[str] | None:
         """Nomes dos modelos baixados, ou None se o Ollama não respondeu."""
         try:
@@ -297,18 +308,32 @@ def check_all(iped_root: str = "", ollama_url: str = "http://127.0.0.1:11434", e
 
     # -- IA
     out.append(Dep("mcp", "Servidor MCP", "ia", OK, "Embutido neste programa (nada a instalar)", required=True))
+    mode = env.motor_mode()
+    strata = env.strata() if mode != "ollama" else None
+    need_ollama = mode == "ollama" or (mode == "auto" and strata is None)  # com o Strata no ar o Ollama é só a alternativa
+    if strata is not None:
+        names = list(getattr(strata, "models", []))
+        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", OK, f"Em execução: {', '.join(names[:3])}{'…' if len(names) > 3 else ''}"))
+    elif mode == "strata":
+        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", MISSING, "Não encontrado em http://127.0.0.1:8080", required=True,
+                       why="Abra o Strata (ou rode 'strata launch') e clique em 'Verificar de novo'. Instalação: https://github.com/Niko1221/Strata"))  # fmt: skip
+    elif mode == "auto":
+        out.append(Dep("strata", "Strata (motor de IA prioritário)", "ia", OPTIONAL, "Não encontrado em http://127.0.0.1:8080: o Ollama será usado",
+                       why="Opcional. Instalação: https://github.com/Niko1221/Strata (o programa não instala o Strata)."))  # fmt: skip
     models = env.ollama_models(ollama_url)
     exe = env.ollama_exe()
+    label = "Ollama" if need_ollama else "Ollama (alternativa)"
     if models is not None or exe:
-        out.append(Dep("ollama", "Ollama", "ia", OK, "Em execução" if models is not None else "Instalado (abra o Ollama)", required=True))
+        out.append(Dep("ollama", label, "ia", OK, "Em execução" if models is not None else "Instalado (abra o Ollama)", required=need_ollama))
     else:
-        out.append(Dep("ollama", "Ollama", "ia", MISSING, "Não instalado", required=True, plan=_winget("Ollama.Ollama", kind="ollama"),
+        out.append(Dep("ollama", label, "ia", MISSING if need_ollama else OPTIONAL, "Não instalado", required=need_ollama, plan=_winget("Ollama.Ollama", kind="ollama"),
                        why="Roda o modelo de IA neste computador. Se a instalação automática falhar, o programa mostra o passo a passo manual."))  # fmt: skip
     sugg = suggest_model(gpu[1] if gpu else None)
     if models:
-        out.append(Dep("model", "Modelo de IA", "ia", OK, f"{len(models)} baixado(s) no Ollama: {', '.join(models[:3])}{'…' if len(models) > 3 else ''}", required=True))
+        out.append(Dep("model", "Modelo de IA", "ia", OK, f"{len(models)} baixado(s) no Ollama: {', '.join(models[:3])}{'…' if len(models) > 3 else ''}", required=need_ollama))
     else:
-        out.append(Dep("model", "Modelo de IA", "ia", MISSING, "Nenhum modelo baixado", required=True, why=f"Sugestão para a sua placa: {sugg} (baixa alguns GB, uma vez só).",
+        out.append(Dep("model", "Modelo de IA", "ia", MISSING if need_ollama else OPTIONAL, "Nenhum modelo baixado" if need_ollama else "Nenhum modelo baixado no Ollama (não precisa com o Strata)",
+                       required=need_ollama, why=f"Sugestão para a sua placa: {sugg} (baixa alguns GB, uma vez só).",
                        plan=Plan("pull", (sugg,), f"Baixa {sugg} pelo Ollama (inicia o Ollama sozinho se estiver parado).")))  # fmt: skip
     if env.python_ok_for_webui():
         out.append(Dep("py311", "Python 3.11 para o Open WebUI", "ia", OK, "Disponível"))
@@ -319,7 +344,7 @@ def check_all(iped_root: str = "", ollama_url: str = "http://127.0.0.1:11434", e
     else:
         out.append(Dep("webui", "Open WebUI (chat)", "ia", MISSING, "Não encontrado", required=True, why="A tela de conversa. Instala em ambiente próprio (centenas de MB).",
                        plan=Plan("openwebui", tuple(wl.self_command("instalar-webui")), "Cria um ambiente próprio e instala o Open WebUI; baixa o Python 3.11 se preciso.")))  # fmt: skip
-    out.append(Dep("gpu", "Placa de vídeo", "ia", OK if gpu else OPTIONAL, f"{gpu[0]}" + (f" ({gpu[1]:g} GB)" if gpu and gpu[1] else "") if gpu else "Nenhuma GPU detectada: o Ollama usará a CPU (lento)"))
+    out.append(Dep("gpu", "Placa de vídeo", "ia", OK if gpu else OPTIONAL, f"{gpu[0]}" + (f" ({gpu[1]:g} GB)" if gpu and gpu[1] else "") if gpu else "Nenhuma GPU detectada: a IA usará a CPU (lento)"))
     return out
 
 

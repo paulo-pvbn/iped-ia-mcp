@@ -101,3 +101,55 @@ def test_openai_env_and_status_text() -> None:
     assert env["ENABLE_OPENAI_API"] == "True" and env["OPENAI_API_BASE_URLS"] == "http://127.0.0.1:11435/v1"
     assert "não encontrado" in llm.status_text(None) and llm.STRATA_INSTALL_URL in llm.status_text(None)
     assert "detectado" in llm.status_text(llm.Backend("strata", "http://s", ["m"]))
+
+
+def test_strata_makes_ollama_and_model_optional_in_dependencies() -> None:
+    from iped_mcp import deps as dp
+
+    class E(dp.Env):
+        def __init__(self, strata, mode="auto") -> None:
+            self._s, self._m = strata, mode
+
+        def which(self, name):
+            return None
+
+        def is_file(self, path):
+            return False
+
+        def find_files(self, root, pattern, depth=4):
+            return []
+
+        def path_dirs(self):
+            return []
+
+        def vc_redist(self):
+            return True
+
+        def python_ok_for_webui(self):
+            return True
+
+        def webui_found(self):
+            return True
+
+        def ollama_models(self, url):
+            return None
+
+        def ollama_exe(self):
+            return None
+
+        def strata(self):
+            return self._s
+
+        def motor_mode(self):
+            return self._m
+
+    def by_key(env):
+        return {d.key: d for d in dp.check_all("", env=env)}
+
+    with_strata = by_key(E(llm.Backend("strata", "http://s", ["qwen"])))
+    assert with_strata["strata"].status == dp.OK
+    assert not with_strata["ollama"].required and not with_strata["model"].required
+    without = by_key(E(None))
+    assert without["strata"].status == dp.OPTIONAL and without["ollama"].required and without["model"].required
+    only = by_key(E(None, "strata"))
+    assert only["strata"].required and only["strata"].status == dp.MISSING and not only["ollama"].required

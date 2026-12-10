@@ -190,7 +190,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         chips = ttk.Frame(self.side, style="Side.TFrame")
         chips.pack(side="bottom", fill="x")
         ttk.Label(chips, text="AMBIENTE", style="SideMuted.TLabel").pack(anchor="w", pady=(0, 6))
-        for key, label in (("iped", "IPED"), ("ollama", "Ollama"), ("webui", "Open WebUI")):
+        for key, label in (("iped", "IPED"), ("strata", "Strata"), ("ollama", "Ollama"), ("webui", "Open WebUI")):
             row = ttk.Frame(chips, style="Side.TFrame")
             row.pack(fill="x", pady=2)
             dot = tk.Label(row, text="●", fg=P["muted"], bg=P["side"], font=self.f["small"])
@@ -1200,6 +1200,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
     def refresh_status(self, iped: str = "") -> None:
         ollama = len(gui.ollama_models())
+        strata = llm.detect_strata()
         webui = bool(wl.running_open_webui(3737) or wl.find_open_webui_command())
 
         def paint() -> None:
@@ -1209,7 +1210,8 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 note.configure(text=text)
 
             chip("iped", "ok" if (Path(iped) / "iped.jar").is_file() else "idle", "pronto" if (Path(iped) / "iped.jar").is_file() else "a informar")
-            chip("ollama", "ok" if ollama else "warn", f"{ollama} modelo(s)" if ollama else "sem modelo (baixe um na etapa IA)")
+            chip("strata", "ok" if strata else "idle", f"{len(strata.models)} modelo(s)" if strata else "não encontrado")
+            chip("ollama", "ok" if ollama else ("idle" if strata else "warn"), f"{ollama} modelo(s)" if ollama else ("alternativa (sem modelo)" if strata else "sem modelo (baixe um na etapa IA)"))
             chip("webui", "ok" if webui else "warn", "encontrado" if webui else "ausente")
             self.env_checked = True
 
