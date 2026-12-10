@@ -839,7 +839,8 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self._paint_run()
             return
         self.collect()
-        strata_ok = wl.load_config().get("motor_ia", "auto") != "ollama" and llm.detect_strata() is not None  # com o Strata no ar não há modelo do Ollama a escolher
+        motor = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        strata_ok = motor == "strata" or (motor == "auto" and llm.detect_strata() is not None)  # com o Strata não há modelo do Ollama a escolher; se ele estiver fora do ar, o chat explica o erro
         err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR and not strata_ok else "")
         if err:
             self.messagebox.showwarning(APP_TITLE, err or "")
