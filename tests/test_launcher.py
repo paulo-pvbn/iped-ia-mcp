@@ -501,3 +501,12 @@ def test_strata_env_for_open_webui():
 
     env = llm.openai_env("http://127.0.0.1:11435/v1")
     assert env["ENABLE_OPENAI_API"] == "True" and env["OPENAI_API_BASE_URLS"].endswith("/v1")
+
+
+def test_strata_model_choice_uses_saved_model_when_still_listed():
+    from iped_mcp import llm_backends as llm
+
+    found = llm.Backend("strata", "http://s", ["qwen-a", "qwen-b"])
+    assert launcher._strata_model(found, {"modelo_strata": "qwen-b"}) == "qwen-b"
+    assert launcher._strata_model(found, {"modelo_strata": "sumiu"}) == "qwen-a"  # não está mais na lista: o primeiro
+    assert launcher._strata_model(found, {}) == "qwen-a"

@@ -630,6 +630,12 @@ def load_prompt() -> tuple[str, Path | None]:
 DEFAULT_BOOKMARK_PREFIX = "[IA]"
 
 
+def _strata_model(found, cfg: dict) -> str:
+    """Modelo do Strata para o "Analista IPED": o escolhido na etapa IA, se ainda estiver na lista; senão o primeiro."""
+    chosen = str(cfg.get("modelo_strata") or "")
+    return chosen if chosen in found.models else found.models[0]
+
+
 def bookmark_prefix(cfg: dict) -> str:
     """Prefixo dos marcadores criados pela IA: o do usuário (config) ou "[IA]". Vazio na config = sem prefixo."""
     if "prefixo_marcador" in cfg:
@@ -881,7 +887,7 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
             "mcp_url": f"http://127.0.0.1:{args.mcp_port}/mcp",
             "mcp_token": token or "",
             "system_prompt": prompt_text,
-            "model": (strata_found.models[0] if strata_found else getattr(args, "modelo", "") or ""),  # --modelo é uma etiqueta do Ollama
+            "model": (_strata_model(strata_found, cfg) if strata_found else getattr(args, "modelo", "") or ""),  # --modelo é uma etiqueta do Ollama
             "tools": normalize(getattr(args, "ferramentas", "") or "") or list(DEFAULT),
             "num_ctx": int(getattr(args, "num_ctx", 0) or 0),
             "ollama_url": args.ollama_url if engine == "strata" else guard.url,

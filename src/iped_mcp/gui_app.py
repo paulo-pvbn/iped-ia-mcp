@@ -603,7 +603,44 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             cfg["motor_ia"] = chosen
             wl.save_config(cfg)
             hint()
+            show_engine()
 
+        # Modelo do Strata: a lista vem do próprio Strata. Com ele em uso, os campos do Ollama ficam escondidos.
+        sbox = ttk.Frame(self.form)
+        sbox.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        sbox.columnconfigure(0, weight=1)
+        ttk.Label(sbox, text="Modelo de IA (Strata)", font=self.f["bold"]).grid(row=0, column=0, sticky="w", pady=(0, 6))
+        self.var_smodel = self.tk.StringVar(value=wl.load_config().get("modelo_strata", ""))
+        self.cmb_smodel = ttk.Combobox(sbox, textvariable=self.var_smodel, values=[], state="readonly")
+        self.cmb_smodel.grid(row=1, column=0, sticky="ew")
+        ttk.Button(sbox, text="Verificar de novo", command=lambda: threading.Thread(target=probe_strata, daemon=True).start()).grid(row=1, column=1, padx=(8, 0))
+        self.smodel_note = ttk.Label(sbox, text="Procurando o Strata…", style="Muted.TLabel", justify="left")
+        self.smodel_note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.wraps.append(self.smodel_note)
+
+        def save_smodel(*_a) -> None:
+            cfg = wl.load_config()
+            if self.var_smodel.get():
+                cfg["modelo_strata"] = self.var_smodel.get()
+                wl.save_config(cfg)
+
+        self.var_smodel.trace_add("write", save_smodel)
+
+        def show_engine() -> None:
+            mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+            use_strata = mode == "strata" or (mode == "auto" and getattr(self, "_strata", None) is not None)
+            try:
+                if use_strata:
+                    box.grid_remove()
+                    sbox.grid()
+                else:
+                    sbox.grid_remove()
+                    box.grid()
+            except Exception:  # noqa: BLE001, S110
+                pass
+
+        self._show_engine = show_engine
+        show_engine()
         cmb_motor.bind("<<ComboboxSelected>>", save_motor)
 
         def probe_strata() -> None:
@@ -614,6 +651,19 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 self._strata = found
                 try:
                     hint()  # com o Strata no ar, o aviso de "modelo grande" do Ollama não se aplica
+                except Exception:  # noqa: BLE001, S110
+                    pass
+                try:
+                    if found:
+                        self.cmb_smodel.configure(values=found.models)
+                        if self.var_smodel.get() not in found.models:
+                            self.var_smodel.set(found.models[0])
+                        many = f" {len(found.models)} modelos disponíveis: escolha qual usar." if len(found.models) > 1 else ""
+                        self.smodel_note.configure(text=f"Strata em {found.url}.{many}", style="Muted.TLabel")
+                    else:
+                        self.cmb_smodel.configure(values=[])
+                        self.smodel_note.configure(text="O Strata não respondeu com modelo. Abra o Strata e carregue um modelo, depois clique em Verificar de novo.", style="Warn.TLabel")
+                    show_engine()
                 except Exception:  # noqa: BLE001, S110
                     pass
                 try:
