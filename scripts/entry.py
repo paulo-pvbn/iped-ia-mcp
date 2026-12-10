@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mcp-port", type=int, default=8000)
     ap.add_argument("--webui-port", type=int, default=3737, help="porta própria: outra origem evita cache/sessão de outros apps em localhost:3000")
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    ap.add_argument("--motor", choices=["auto", "strata", "ollama"], default="", help="motor de IA: auto (Strata se estiver aberto, senão Ollama), strata ou ollama (padrão: o da configuração, ou auto)")
     ap.add_argument("--modelo", default="", help="modelo do Ollama usado no 'Analista IPED' (padrão: o primeiro encontrado)")
     ap.add_argument("--ferramentas", default="", help="ferramentas do IPED mostradas ao modelo no Open WebUI, separadas por vírgula (padrão: as essenciais)")
     ap.add_argument("--num-ctx", type=int, default=0, help="contexto (tokens) do modelo no Open WebUI (padrão: 16384)")

@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from iped_mcp import deps, gui, netcheck, progress, sysmon, ui_theme, widgets
+from iped_mcp import deps, gui, llm_backends as llm, netcheck, progress, sysmon, ui_theme, widgets
 from iped_mcp import installers as ins
 from iped_mcp import tuning
 from iped_mcp import hardware as hw
@@ -178,7 +178,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         ttk.Frame(header, width=24).pack(side="left")
         self._menu(header, "Caso", [(t, lambda c=c: self.jump(c)) for t, c in wz.TASKS.items()])
         self._menu(header, "IPED", [("Dependências…", self.show_dependencies), ("Instalar o que falta (assistido)…", lambda: self.show_dependencies(auto=True))])
-        self._menu(header, "IA", [("Ferramentas da IA…", self.pick_tools), ("Desempenho e contexto…", self.show_hardware)])
+        self._menu(header, "IA", [("Motores de IA (Strata e Ollama)…", self.show_engines), ("Ferramentas da IA…", self.pick_tools), ("Desempenho e contexto…", self.show_hardware)])
         self._menu(header, "Ajuda", [("Sobre o programa", self.about)])
         ttk.Separator(root).grid(row=0, column=0, columnspan=2, sticky="sew")
 
@@ -190,7 +190,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         chips = ttk.Frame(self.side, style="Side.TFrame")
         chips.pack(side="bottom", fill="x")
         ttk.Label(chips, text="AMBIENTE", style="SideMuted.TLabel").pack(anchor="w", pady=(0, 6))
-        for key, label in (("iped", "IPED"), ("ollama", "Ollama"), ("webui", "Open WebUI")):
+        for key, label in (("iped", "IPED"), ("strata", "Strata"), ("ollama", "Ollama"), ("webui", "Open WebUI")):
             row = ttk.Frame(chips, style="Side.TFrame")
             row.pack(fill="x", pady=2)
             dot = tk.Label(row, text="●", fg=P["muted"], bg=P["side"], font=self.f["small"])
@@ -347,6 +347,8 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self.render()
             return
         err = wz.validate(step.key, self.state)
+        if err and step.key == "ia" and self._strata_covers_model():
+            err = ""  # com o Strata não há modelo do Ollama a escolher
         if err:
             self.error.configure(text="⚠  " + err)
             return
@@ -354,6 +356,22 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         if step.key == "iped":
             threading.Thread(target=self.refresh_status, args=(self.state.iped,), daemon=True).start()
         self.render()
+
+    def _review_model(self) -> str | None:
+        """Texto da linha "Modelo de IA" na revisão: com o Strata em uso, o modelo dele (não o do Ollama). None = o do Ollama."""
+        mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        found = getattr(self, "_strata", None)
+        if mode == "strata" or (mode == "auto" and found is not None):
+            chosen = wl.load_config().get("modelo_strata", "")
+            if found is not None and chosen not in found.models:
+                chosen = found.models[0]
+            return f"Strata: {chosen}" if chosen else "Strata: o modelo carregado nele"
+        return None
+
+    def _strata_covers_model(self) -> bool:
+        """O motor escolhido é o Strata (ou o automático achou o Strata no ar): o campo de modelo do Ollama não é exigido."""
+        motor = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        return motor == "strata" or (motor == "auto" and llm.detect_strata() is not None)
 
     def _on_return(self, event) -> None:
         if isinstance(event.widget, self.tk.Text) or str(self.btn_next.cget("state")) == "disabled":
@@ -500,18 +518,19 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
     def step_ia(self) -> None:
         ttk = self.ttk
-        self.subtitle.configure(text="Modelo local (Ollama) e ferramentas que a IA pode usar no caso. Nada sai do seu computador.")
+        self.subtitle.configure(text="Motor local (Strata ou Ollama) e ferramentas que a IA pode usar no caso. Nada sai do seu computador.")
         box = ttk.Frame(self.form)
         box.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         box.columnconfigure(0, weight=1)
         ttk.Label(box, text="Modelo de IA", font=self.f["bold"]).grid(row=0, column=0, sticky="w", pady=(0, 6))
         self.cmb_modelo = ttk.Combobox(box, textvariable=self.vars["modelo"], values=self.models)
         self.cmb_modelo.grid(row=1, column=0, sticky="ew")
-        ttk.Button(box, text="Hardware…", command=self.show_hardware).grid(row=1, column=1, padx=(8, 0))
+        ttk.Button(box, text="Motores…", command=self.show_engines).grid(row=1, column=1, padx=(8, 0))
+        ttk.Button(box, text="Hardware…", command=self.show_hardware).grid(row=1, column=2, padx=(8, 0))
         self.model_note = ttk.Label(box, text="", style="Muted.TLabel", justify="left")
-        self.model_note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.model_note.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
         self.wraps.append(self.model_note)
-        ttk.Label(box, text="Não tem modelo? Baixe um pronto (uma vez só, precisa de internet):", style="Muted.TLabel").grid(row=3, column=0, columnspan=2, sticky="w", pady=(12, 4))
+        ttk.Label(box, text="Sem Strata: baixe um modelo pronto para o Ollama (uma vez só, precisa de internet):", style="Muted.TLabel").grid(row=3, column=0, columnspan=2, sticky="w", pady=(12, 4))
         labels = [f"{x.label} — {x.tag} ({x.size})" for x in deps.MODEL_PRESETS]
         self.preset_var = self.tk.StringVar(value=labels[0])
         self.cmb_preset = ttk.Combobox(box, textvariable=self.preset_var, values=labels, state="readonly")
@@ -524,6 +543,13 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         self.cmb_preset.bind("<<ComboboxSelected>>", lambda _e: self.preset_note.configure(text=deps.MODEL_PRESETS[labels.index(self.preset_var.get())].note))
 
         def hint(*_a) -> None:
+            strata = getattr(self, "_strata", None)
+            if strata is not None and llm.normalize_mode(wl.load_config().get("motor_ia", "")) != "ollama":
+                self.model_note.configure(
+                    text=f"Strata em uso: o modelo é o que está carregado nele ({', '.join(strata.models[:2])}). Este campo e o download abaixo valem só para o Ollama (alternativa).",
+                    style="Muted.TLabel",
+                )
+                return
             warn = gui.big_model_hint(self.vars["modelo"].get())
             if warn:
                 self.model_note.configure(text="⚠  " + warn, style="Warn.TLabel")
@@ -569,6 +595,97 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
         self.txt_contexto.bind("<FocusOut>", save_context)
         self.txt_contexto.bind("<KeyRelease>", save_context)
+
+        eng = ttk.Frame(self.form)
+        eng.grid(row=4, column=0, sticky="ew", pady=(16, 0))
+        eng.columnconfigure(0, weight=1)
+        ttk.Label(eng, text="Motor de IA", font=self.f["bold"]).grid(row=0, column=0, sticky="w", pady=(0, 6))
+        saved_mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        self.var_motor = self.tk.StringVar(value=llm.MODE_LABELS[saved_mode])
+        cmb_motor = ttk.Combobox(eng, textvariable=self.var_motor, values=[llm.MODE_LABELS[m] for m in llm.MODES], state="readonly")
+        cmb_motor.grid(row=1, column=0, sticky="ew")
+        self.strata_note = ttk.Label(eng, text="Procurando o Strata…", style="Muted.TLabel", justify="left")
+        self.strata_note.grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.wraps.append(self.strata_note)
+
+        def save_motor(_e=None) -> None:
+            chosen = next((m for m in llm.MODES if llm.MODE_LABELS[m] == self.var_motor.get()), "auto")
+            cfg = wl.load_config()
+            cfg["motor_ia"] = chosen
+            wl.save_config(cfg)
+            hint()
+            show_engine()
+
+        # Modelo do Strata: a lista vem do próprio Strata. Com ele em uso, os campos do Ollama ficam escondidos.
+        sbox = ttk.Frame(self.form)
+        sbox.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        sbox.columnconfigure(0, weight=1)
+        ttk.Label(sbox, text="Modelo de IA (Strata)", font=self.f["bold"]).grid(row=0, column=0, sticky="w", pady=(0, 6))
+        self.var_smodel = self.tk.StringVar(value=wl.load_config().get("modelo_strata", ""))
+        self.cmb_smodel = ttk.Combobox(sbox, textvariable=self.var_smodel, values=[], state="readonly")
+        self.cmb_smodel.grid(row=1, column=0, sticky="ew")
+        ttk.Button(sbox, text="Verificar de novo", command=lambda: threading.Thread(target=probe_strata, daemon=True).start()).grid(row=1, column=1, padx=(8, 0))
+        self.smodel_note = ttk.Label(sbox, text="Procurando o Strata…", style="Muted.TLabel", justify="left")
+        self.smodel_note.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.wraps.append(self.smodel_note)
+
+        def save_smodel(*_a) -> None:
+            cfg = wl.load_config()
+            if self.var_smodel.get():
+                cfg["modelo_strata"] = self.var_smodel.get()
+                wl.save_config(cfg)
+
+        self.var_smodel.trace_add("write", save_smodel)
+
+        def show_engine() -> None:
+            mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+            use_strata = mode == "strata" or (mode == "auto" and getattr(self, "_strata", None) is not None)
+            try:
+                if use_strata:
+                    box.grid_remove()
+                    sbox.grid()
+                else:
+                    sbox.grid_remove()
+                    box.grid()
+            except Exception:  # noqa: BLE001, S110
+                pass
+
+        self._show_engine = show_engine
+        show_engine()
+        cmb_motor.bind("<<ComboboxSelected>>", save_motor)
+
+        def probe_strata() -> None:
+            found = llm.detect_strata()
+            text = llm.status_text(found)
+
+            def show() -> None:
+                self._strata = found
+                try:
+                    hint()  # com o Strata no ar, o aviso de "modelo grande" do Ollama não se aplica
+                except Exception:  # noqa: BLE001, S110
+                    pass
+                try:
+                    if found:
+                        self.cmb_smodel.configure(values=found.models)
+                        if self.var_smodel.get() not in found.models:
+                            self.var_smodel.set(found.models[0])
+                        many = f" {len(found.models)} modelos disponíveis: escolha qual usar." if len(found.models) > 1 else ""
+                        self.smodel_note.configure(text=f"Strata em {found.url}.{many}", style="Muted.TLabel")
+                    else:
+                        self.cmb_smodel.configure(values=[])
+                        self.smodel_note.configure(text="O Strata não respondeu com modelo. Abra o Strata e carregue um modelo, depois clique em Verificar de novo.", style="Warn.TLabel")
+                    show_engine()
+                except Exception:  # noqa: BLE001, S110
+                    pass
+                try:
+                    if self.strata_note.winfo_exists():
+                        self.strata_note.configure(text=text)
+                except Exception:  # noqa: BLE001, S110
+                    pass
+
+            self.root.after(0, show)
+
+        threading.Thread(target=probe_strata, daemon=True).start()
 
         pre = ttk.Frame(self.form)
         pre.grid(row=3, column=0, sticky="ew", pady=(16, 0))
@@ -621,7 +738,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         card = ttk.Frame(self.form, style="Card.TFrame", padding=(20, 16))
         card.grid(row=0, column=0, sticky="ew")
         card.columnconfigure(1, weight=1)
-        for n, (label, value) in enumerate(wz.review(self.state)):
+        for n, (label, value) in enumerate(wz.review(self.state, self._review_model())):
             ttk.Label(card, text=label, style="CardMuted.TLabel").grid(row=n, column=0, sticky="nw", pady=4, padx=(0, 24))
             val = ttk.Label(card, text=value or "—", style="Card.TLabel", justify="left")
             val.grid(row=n, column=1, sticky="w", pady=4)
@@ -805,12 +922,13 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
             self._paint_run()
             return
         self.collect()
-        err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR else "")
+        strata_ok = self._strata_covers_model()  # se o Strata estiver fora do ar, o chat explica o erro
+        err = wz.validate("iped", self.state) or wz.validate("destino", self.state) or (wz.validate("ia", self.state) if self.state.task != wz.ABRIR and not strata_ok else "")
         if err:
             self.messagebox.showwarning(APP_TITLE, err or "")
             return
 
-        if self.state.task != wz.ABRIR and self._offer_model_download():
+        if self.state.task != wz.ABRIR and not strata_ok and self._offer_model_download():
             return
 
         def start() -> None:
@@ -1164,6 +1282,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
     def refresh_status(self, iped: str = "") -> None:
         ollama = len(gui.ollama_models())
+        strata = llm.detect_strata()
         webui = bool(wl.running_open_webui(3737) or wl.find_open_webui_command())
 
         def paint() -> None:
@@ -1173,7 +1292,8 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 note.configure(text=text)
 
             chip("iped", "ok" if (Path(iped) / "iped.jar").is_file() else "idle", "pronto" if (Path(iped) / "iped.jar").is_file() else "a informar")
-            chip("ollama", "ok" if ollama else "warn", f"{ollama} modelo(s)" if ollama else "sem modelo (baixe um na etapa IA)")
+            chip("strata", "ok" if strata else "idle", f"{len(strata.models)} modelo(s)" if strata else "não encontrado")
+            chip("ollama", "ok" if ollama else ("idle" if strata else "warn"), f"{ollama} modelo(s)" if ollama else ("alternativa (sem modelo)" if strata else "sem modelo (baixe um na etapa IA)"))
             chip("webui", "ok" if webui else "warn", "encontrado" if webui else "ausente")
             self.env_checked = True
 
@@ -1256,12 +1376,101 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         ttk.Button(bottom, text="Salvar", style="Primary.TButton", command=save_and_close).pack(side="right")
         ttk.Button(bottom, text="Cancelar", style="Ghost.TButton", command=win.destroy).pack(side="right", padx=8)
 
+    def show_engines(self) -> None:
+        """Painel dos motores de IA: Strata (prioritário) e Ollama (alternativa), lado a lado, com o estado de cada um e a escolha do motor."""
+        import webbrowser
+
+        tk, ttk = self.tk, self.ttk
+        win = self.toplevel("Motores de IA", "860x640")
+        body = ttk.Frame(win, padding=(24, 20, 24, 8))
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(0, weight=1)
+        ttk.Label(body, text="Motores de IA", font=self.f["bold"]).grid(row=0, column=0, sticky="w")
+        ttk.Label(body, text="O Strata é o motor prioritário; o Ollama é a alternativa. Tudo roda só neste computador (127.0.0.1).", style="Muted.TLabel", wraplength=780, justify="left").grid(row=1, column=0, sticky="w", pady=(2, 12))
+
+        saved = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+        var_mode = tk.StringVar(value=llm.MODE_LABELS[saved])
+        top = ttk.Frame(body)
+        top.grid(row=2, column=0, sticky="ew")
+        top.columnconfigure(1, weight=1)
+        ttk.Label(top, text="Motor a usar", font=self.f["bold"]).grid(row=0, column=0, sticky="w", padx=(0, 10))
+        cmb = ttk.Combobox(top, textvariable=var_mode, values=[llm.MODE_LABELS[m] for m in llm.MODES], state="readonly")
+        cmb.grid(row=0, column=1, sticky="ew")
+        active = tk.StringVar(value="Verificando…")
+        ttk.Label(body, textvariable=active, style="Muted.TLabel", wraplength=780, justify="left").grid(row=3, column=0, sticky="w", pady=(6, 14))
+
+        def card(row: int, title: str):
+            frame = ttk.Frame(body, padding=(14, 10))
+            frame.grid(row=row, column=0, sticky="ew", pady=(0, 10))
+            frame.columnconfigure(0, weight=1)
+            ttk.Label(frame, text=title, font=self.f["bold"]).grid(row=0, column=0, sticky="w")
+            state = tk.StringVar(value="Verificando…")
+            ttk.Label(frame, textvariable=state, style="Muted.TLabel", wraplength=760, justify="left").grid(row=1, column=0, sticky="w", pady=(2, 8))
+            acts = ttk.Frame(frame)
+            acts.grid(row=2, column=0, sticky="w")
+            return state, acts
+
+        s_state, s_acts = card(4, "Strata (prioritário)")
+        o_state, o_acts = card(5, "Ollama (alternativa)")
+        note = tk.StringVar(value="")
+        ttk.Label(body, textvariable=note, style="Muted.TLabel", wraplength=780, justify="left").grid(row=6, column=0, sticky="w")
+
+        def set_mode(mode: str) -> None:
+            cfg = wl.load_config()
+            cfg["motor_ia"] = mode
+            wl.save_config(cfg)
+            var_mode.set(llm.MODE_LABELS[mode])
+            note.set(f"Motor salvo: {llm.MODE_LABELS[mode]}. Vale no próximo chat (pare e inicie o chat de novo).")
+            refresh()
+
+        cmb.bind("<<ComboboxSelected>>", lambda _e: set_mode(next((m for m in llm.MODES if llm.MODE_LABELS[m] == var_mode.get()), "auto")))
+
+        ttk.Button(s_acts, text="Verificar de novo", command=lambda: refresh()).pack(side="left")
+        ttk.Button(s_acts, text="Usar o Strata", style="Primary.TButton", command=lambda: set_mode("strata")).pack(side="left", padx=8)
+        ttk.Button(s_acts, text="Página do Strata", command=lambda: webbrowser.open(llm.STRATA_INSTALL_URL)).pack(side="left")
+        ttk.Button(o_acts, text="Verificar de novo", command=lambda: refresh()).pack(side="left")
+        ttk.Button(o_acts, text="Usar o Ollama", command=lambda: set_mode("ollama")).pack(side="left", padx=8)
+        ttk.Button(o_acts, text="Baixar modelo recomendado", command=lambda: self.pull_model(deps.recommended_preset(self.hw_cache[0].vram_gb if self.hw_cache else None).tag)).pack(side="left")
+        ttk.Button(o_acts, text="Ajustes de desempenho…", command=self.show_hardware).pack(side="left", padx=8)
+
+        def refresh() -> None:
+            s_state.set("Verificando…")
+            o_state.set("Verificando…")
+
+            def work() -> None:
+                strata = llm.detect_strata()
+                ollama = llm.detect_ollama()
+                mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+                chosen, err = llm.choose(mode, lambda: strata, lambda: ollama)
+                self.root.after(0, lambda: paint(strata, ollama, chosen, err))
+
+            threading.Thread(target=work, daemon=True).start()
+
+        def paint(strata: llm.Backend | None, ollama: llm.Backend | None, chosen: llm.Backend | None, err: str) -> None:
+            if not win.winfo_exists():
+                return
+            if strata:
+                ctx = f"janela {strata.ctx}" if strata.ctx else f"janela não informada (vale {llm.STRATA_DEFAULT_CTX})"
+                s_state.set(f"Respondendo em {strata.url} com {len(strata.models)} modelo(s): {', '.join(strata.models[:3])}. {ctx}.")
+            else:
+                s_state.set(f"Sem resposta com modelo em {' nem '.join(llm.STRATA_URLS)}. Abra o Strata e carregue um modelo (o programa não instala o Strata).")
+            if ollama:
+                o_state.set(f"Respondendo em {ollama.url} com {len(ollama.models)} modelo(s): {', '.join(ollama.models[:3])}.")
+            else:
+                o_state.set("Sem resposta ou sem modelo baixado em " + llm.OLLAMA_URL + ". Abra o Ollama ou baixe um modelo.")
+            active.set(f"Em uso no próximo chat: {chosen.label} ({chosen.url})." if chosen else err)
+
+        refresh()
+        bar = ttk.Frame(win, padding=(24, 4, 24, 16))
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Fechar", style="Ghost.TButton", command=win.destroy).pack(side="right")
+
     def show_hardware(self) -> None:
         tk, ttk = self.tk, self.ttk
         win = self.toplevel("Desempenho e contexto", "820x680")
         box = tk.Text(win, wrap="word", bg=P["surface"], fg=P["text"], relief="flat", font=self.f["body"], padx=16, pady=14, highlightthickness=0)
         box.pack(fill="both", expand=True, padx=20, pady=(20, 8))
-        box.insert("1.0", "Lendo GPU, memória e modelos do Ollama…")
+        box.insert("1.0", "Lendo GPU, memória e motores de IA…")
         box.configure(state="disabled")
         bar = ttk.Frame(win, padding=(20, 8, 20, 16))
         bar.pack(fill="x")
@@ -1272,17 +1481,37 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 found, fits, loaded, text = gui.hardware_summary()
             except Exception as exc:  # noqa: BLE001
                 found, fits, loaded, text = hw.Hardware(), [], [], f"Não consegui ler o hardware: {exc}"
-            self.root.after(0, lambda: fill(found, fits, text))
+            mode = llm.normalize_mode(wl.load_config().get("motor_ia", ""))
+            strata = llm.detect_strata() if mode != "ollama" else None
+            self.root.after(0, lambda: fill(found, fits, text, strata, mode))
 
-        def fill(found: hw.Hardware, fits: list[hw.ModelFit], text: str) -> None:
+        def fill(found: hw.Hardware, fits: list[hw.ModelFit], text: str, strata: llm.Backend | None = None, mode: str = "auto") -> None:
             if not win.winfo_exists():
                 return
             cfg = wl.load_config()
             adv = tuning.advise(found, fits, self.vars["modelo"].get() or cfg.get("modelo", ""))
-            extra = "\n\nRECOMENDAÇÃO DE DESEMPENHO\n" + "\n".join(f"  - {x}" for x in adv.lines)
-            extra += f"\n  - Janela de contexto recomendada: {adv.num_ctx}.\n  - Variáveis do Ollama: " + "; ".join(f"{k}={v}" for k, v in adv.env.items())
-            extra += ("\n  - O Open WebUI é ajustado sozinho ao iniciar o chat: contexto escolhido, modelo mantido na memória e chamadas extras (título, etiquetas, sugestões) desligadas."
-                      "\n  - Aplicar as variáveis grava no perfil do Windows e reinicia o Ollama; esse passo não foi validado na sua máquina.")  # fmt: skip
+            only_strata = strata is None and mode == "strata"  # escolheu "Somente Strata", mas ele não respondeu
+            if only_strata:
+                text = text.split("\n\n")[0]
+                extra = (
+                    "\n\nMOTOR ESCOLHIDO: SOMENTE STRATA (sem resposta agora)\n"
+                    f"  - O Strata não respondeu com modelo em {' nem '.join(llm.STRATA_URLS)}. Abra o Strata e carregue um modelo.\n"
+                    "  - Depois use 'Motores de IA…' > 'Verificar de novo'. Para usar o Ollama, escolha 'Automático' ou 'Somente Ollama' lá."
+                )
+            elif strata is not None:  # motor em uso: Strata. As recomendações e variáveis abaixo valem só para o Ollama
+                text = text.split("\n\n")[0]
+                extra = (
+                    f"\n\nMOTOR EM USO: STRATA ({strata.url})\n  - Modelo carregado: {', '.join(strata.models)}.\n"
+                    f"  - Janela de contexto informada pelo Strata: {strata.ctx or 'não informada (o programa usa ' + str(llm.STRATA_DEFAULT_CTX) + ')'}.\n"
+                    "  - Uso de GPU, memória e velocidade: veja a página Monitor do próprio Strata (este programa não mede o Strata).\n"
+                    "  - A janela escolhida abaixo só limita quanto resultado de ferramenta o programa deixa entrar na conversa; ela não muda o modelo do Strata.\n"
+                    "  - As variáveis e a recomendação de modelo do Ollama não se aplicam enquanto o Strata estiver em uso."
+                )
+            else:
+                extra = "\n\nRECOMENDAÇÃO DE DESEMPENHO\n" + "\n".join(f"  - {x}" for x in adv.lines)
+                extra += f"\n  - Janela de contexto recomendada: {adv.num_ctx}.\n  - Variáveis do Ollama: " + "; ".join(f"{k}={v}" for k, v in adv.env.items())
+                extra += ("\n  - O Open WebUI é ajustado sozinho ao iniciar o chat: contexto escolhido, modelo mantido na memória e chamadas extras (título, etiquetas, sugestões) desligadas."
+                          "\n  - Aplicar as variáveis grava no perfil do Windows e reinicia o Ollama; esse passo não foi validado na sua máquina.")  # fmt: skip
             box.configure(state="normal")
             box.delete("1.0", "end")
             box.insert("1.0", text + extra)
@@ -1311,8 +1540,10 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
                 threading.Thread(target=work2, daemon=True).start()
 
             ttk.Button(acts, text="Salvar contexto", command=save_ctx).pack(side="left")
-            ttk.Button(acts, text="Aplicar ajustes no Ollama", command=apply_ollama).pack(side="left", padx=8)
-            if adv.suggested_model:
+            ttk.Button(acts, text="Motores de IA…", command=self.show_engines).pack(side="left", padx=8)
+            if strata is None and not only_strata:
+                ttk.Button(acts, text="Aplicar ajustes no Ollama", command=apply_ollama).pack(side="left", padx=8)
+            if adv.suggested_model and strata is None and not only_strata:
 
                 def get_model() -> None:
                     note.set(f"Baixando {adv.suggested_model} (vários GB; veja o andamento nos detalhes técnicos)…")
@@ -1330,7 +1561,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
 
                 ttk.Button(acts, text=f"Baixar {adv.suggested_model}", style="Primary.TButton", command=get_model).pack(side="left")
             rec = hw.recommend(fits)
-            if rec and found.vram_gb and rec.fit == "gpu":
+            if strata is None and not only_strata and rec and found.vram_gb and rec.fit == "gpu":
 
                 def use() -> None:
                     self.vars["modelo"].set(rec.name)

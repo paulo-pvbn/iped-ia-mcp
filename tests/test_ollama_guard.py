@@ -224,3 +224,109 @@ def test_guard_learns_from_prompt_eval_count_but_never_loosens() -> None:
 
 def sent_chars(payload: dict) -> int:
     return sum(len(m.get("content") or "") for m in payload["messages"])
+
+
+def test_guard_trims_openai_chat_completions_without_touching_system_or_question() -> None:
+    seen: list = []
+    fake = start_fake_ollama(seen)
+    logs: list[str] = []
+    guard = OllamaGuard(f"http://127.0.0.1:{fake.server_address[1]}", default_ctx=8192, log=logs.append).start()
+    try:
+        messages = convo(20, 3000)
+        out = post(guard.url + "/v1/chat/completions", {"model": "m", "messages": messages, "stream": True})
+        assert b'"done": true' in out
+        sent = seen[0]
+        assert "options" not in sent  # formato OpenAI não leva options.num_ctx
+        assert sent["messages"][0] == messages[0]  # prompt de sistema intacto
+        assert any(m.get("content") == "PERGUNTA" for m in sent["messages"])  # a pergunta nunca sai
+        assert sum(len(m.get("content") or "") for m in sent["messages"]) < 20 * 3000
+        assert any("passou" in line for line in logs)
+    finally:
+        guard.stop()
+        fake.shutdown()
+
+
+def test_guard_learns_from_strata_context_refusal_and_retries_trimmed() -> None:
+    sent_sizes: list[int] = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a) -> None:
+            pass
+
+        def do_POST(self) -> None:  # noqa: N802
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            chars = sum(len(m.get("content") or "") for m in payload["messages"])
+            sent_sizes.append(chars)
+            if chars > 20000:  # tokenizador "real": mais tokens que chars/3
+                self.send_response(400)
+                self.end_headers()
+                body = f"request exceeds the context window: prompt ({int(chars / 2)} tokens) leaves no room to answer in the context (16384); requests are never truncated"
+                self.wfile.write(json.dumps({"error": {"message": body}}).encode())
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"choices": [{"message": {"content": "ok"}}]}')
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    logs: list[str] = []
+    guard = OllamaGuard(f"http://127.0.0.1:{srv.server_address[1]}", default_ctx=16384, log=logs.append).start()
+    try:
+        out = post(guard.url + "/v1/chat/completions", {"model": "m", "messages": convo(20, 3000)})
+        assert b'"ok"' in out
+        assert len(sent_sizes) >= 2 and sent_sizes[-1] <= 20000 < sent_sizes[0]  # primeira passou do limite, a última coube
+        assert any("O motor contou" in line for line in logs)
+        assert guard.ratios["m"] > 1.25  # aprendeu e guardou o fator para as próximas chamadas
+    finally:
+        guard.stop()
+        srv.shutdown()
+
+
+def test_repair_json_closes_truncated_tool_arguments() -> None:
+    from iped_mcp.ollama_guard import repair_json
+
+    assert repair_json('{"query":"\\"custódia federal\\"') == '{"query":"\\"custódia federal\\""}'  # o caso da captura
+    assert repair_json('{"a": {"b": [1, 2') == '{"a": {"b": [1, 2]}}'
+    assert repair_json('{"ok": 1}') == '{"ok": 1}'  # já válido: não mexe
+    assert repair_json('{"a": }') is None  # erro no meio: não adivinha
+
+
+def test_guard_repairs_truncated_arguments_in_streamed_tool_call() -> None:
+    def sse(obj) -> bytes:
+        return b"data: " + json.dumps(obj).encode() + b"\n\n"
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a) -> None:
+            pass
+
+        def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            head = {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "c1", "function": {"name": "iped_search", "arguments": '{"query":"\\"custó'}}]}}]}
+            more = {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'dia federal\\"'}}]}}]}
+            done = {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+            payload = sse(head) + sse(more) + sse(done) + b"data: [DONE]\n\n"
+            for i in range(0, len(payload), 37):  # pedaços que cortam os eventos no meio
+                self.wfile.write(payload[i : i + 37])
+                self.wfile.flush()
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    logs: list[str] = []
+    guard = OllamaGuard(f"http://127.0.0.1:{srv.server_address[1]}", log=logs.append).start()
+    try:
+        out = post(guard.url + "/v1/chat/completions", {"model": "m", "messages": convo(1, 10), "stream": True}).decode()
+        args = ""
+        for block in out.split("\n\n"):
+            if block.startswith("data: {"):
+                for call in json.loads(block[6:])["choices"][0]["delta"].get("tool_calls") or []:
+                    args += call["function"].get("arguments", "")
+        assert json.loads(args) == {"query": '"custódia federal"'}  # o Open WebUI recebe um JSON válido
+        assert out.rstrip().endswith("data: [DONE]")
+        assert any("consertei" in line for line in logs)
+    finally:
+        guard.stop()
+        srv.shutdown()

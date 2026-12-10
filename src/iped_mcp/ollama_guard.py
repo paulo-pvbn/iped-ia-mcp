@@ -6,6 +6,9 @@ Qwen então falha com "No user query found in messages" e o relatório final nun
 
 A guarda recebe as chamadas `/api/chat` do Open WebUI, confere o tamanho estimado, encurta resultados de
 ferramentas antigos (a pergunta e o prompt de sistema nunca saem) e repassa ao Ollama. O resto das rotas passa direto.
+
+O mesmo vale para `/v1/chat/completions` (formato OpenAI, usado pelo Strata): as mensagens têm o mesmo formato
+(papel `tool`), mas não há `options.num_ctx`; vale a janela informada em `default_ctx`.
 Cada chamada vira uma linha de log: é a prova de quanto contexto está sendo usado.
 
 A conta de tokens é uma estimativa (caracteres / 3). Para não depender dela, a guarda se corrige sozinha: (1) se o Ollama
@@ -38,6 +41,10 @@ MAX_RATIO = 4.0
 _EVAL_COUNT = re.compile(rb'"prompt_eval_count"\s*:\s*(\d+)')
 _GEN_COUNT = re.compile(rb'"eval_count"\s*:\s*(\d+)')
 _GEN_NS = re.compile(rb'"eval_duration"\s*:\s*(\d+)')
+_OVER_CTX = re.compile(r"prompt \((\d+) tokens\)")  # recusa do Strata: "request exceeds the context window: prompt (N tokens) leaves no room…"
+OPENAI_RATIO = 1.25  # sem `usage` na resposta a guarda não aprende; começa mais folgada no formato OpenAI
+_PROMPT_TOKENS = re.compile(rb'"prompt_tokens"\s*:\s*(\d+)')  # formato OpenAI (campo usage, quando o servidor o envia)
+CHAT_PATHS = {"/api/chat": "ollama", "/v1/chat/completions": "openai"}
 STATS_NAME = "uso-contexto.json"
 
 
@@ -50,6 +57,117 @@ def parse_stats(tail: bytes) -> dict[str, float] | None:
     if gen and ns and int(ns[-1]) > 0:
         out["tps"] = round(int(gen[-1]) / (int(ns[-1]) / 1e9), 1)
     return out
+
+
+def repair_json(text: str) -> str | None:
+    """Conserta argumentos de ferramenta cortados no fim (aspas ou chaves sem fechar). Devolve o texto válido, ou None se não der.
+
+    Só acrescenta caracteres no fim: se o JSON já é válido, devolve igual. Não tenta adivinhar trechos do meio.
+    """
+    try:
+        json.loads(text)
+        return text
+    except ValueError:
+        pass
+    stack: list[str] = []
+    in_str = escaped = False
+    for ch in text:
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch in "}]" and stack:
+            stack.pop()
+    fixed = text + ("\\" if escaped else "") + ('"' if in_str else "") + "".join(reversed(stack))
+    try:
+        json.loads(fixed)
+        return fixed
+    except ValueError:
+        return None
+
+
+class ToolArgsRepair:
+    """Passa a resposta em fluxo (SSE, formato OpenAI) conferindo os argumentos das chamadas de ferramenta.
+
+    Junta os pedaços de `tool_calls[].function.arguments`. No evento que encerra a chamada (`finish_reason`), se o JSON
+    acumulado estiver cortado, injeta antes dele um pedaço com o que falta para fechar. Tudo o mais passa sem mudança.
+    """
+
+    def __init__(self, log: Callable[[str], None] | None = None) -> None:
+        self.buf = b""
+        self.args: dict[int, str] = {}
+        self.log = log or (lambda _m: None)
+        self.fixed = 0
+
+    def feed(self, chunk: bytes) -> bytes:
+        self.buf += chunk
+        out = b""
+        while b"\n\n" in self.buf:
+            event, self.buf = self.buf.split(b"\n\n", 1)
+            out += self._event(event) + b"\n\n"
+        return out
+
+    def flush(self) -> bytes:
+        rest, self.buf = self.buf, b""
+        return rest
+
+    def _event(self, event: bytes) -> bytes:
+        line = event.strip()
+        if not line.startswith(b"data:") or line[5:].strip() == b"[DONE]":
+            return event
+        try:
+            data = json.loads(line[5:])
+            choice = (data.get("choices") or [{}])[0]
+        except (ValueError, AttributeError, IndexError):
+            return event
+        for call in (choice.get("delta") or {}).get("tool_calls") or []:
+            idx = int(call.get("index", 0))
+            part = (call.get("function") or {}).get("arguments")
+            if isinstance(part, str):
+                self.args[idx] = self.args.get(idx, "") + part
+        if not choice.get("finish_reason") or not self.args:
+            return event
+        extra: list[dict[str, Any]] = []
+        for idx, text in self.args.items():
+            if not text.strip():
+                continue
+            fixed = repair_json(text)
+            if fixed is not None and fixed != text and fixed.startswith(text):
+                extra.append({"index": idx, "function": {"arguments": fixed[len(text):]}})
+                self.fixed += 1
+                self.log(f"   Argumento de ferramenta cortado pelo modelo: consertei o fim ({text[-40:]!r}).")
+        self.args = {}
+        if not extra:
+            return event
+        patch = {**data, "choices": [{"index": 0, "delta": {"tool_calls": extra}, "finish_reason": None}]}
+        return b"data: " + json.dumps(patch, ensure_ascii=False).encode() + b"\n\n" + event
+
+
+def repair_body(body: bytes, log: Callable[[str], None]) -> bytes:
+    """Mesmo conserto para a resposta sem fluxo (`message.tool_calls[].function.arguments`)."""
+    try:
+        data = json.loads(body)
+        changed = False
+        for choice in data.get("choices") or []:
+            for call in (choice.get("message") or {}).get("tool_calls") or []:
+                fn = call.get("function") or {}
+                text = fn.get("arguments")
+                if isinstance(text, str) and text.strip():
+                    fixed = repair_json(text)
+                    if fixed is not None and fixed != text:
+                        fn["arguments"] = fixed
+                        changed = True
+                        log(f"   Argumento de ferramenta cortado pelo modelo: consertei o fim ({text[-40:]!r}).")
+        return json.dumps(data, ensure_ascii=False).encode() if changed else body
+    except (ValueError, AttributeError):
+        return body
 
 
 def estimate_tokens(value: Any) -> int:
@@ -190,7 +308,7 @@ class OllamaGuard:
         self.server.server_close()
 
     # -- internos --------------------------------------------------------------------------------------
-    def _adjust(self, body: bytes, attempt: int = 0) -> tuple[bytes, dict[str, Any] | None]:
+    def _adjust(self, body: bytes, attempt: int = 0, openai: bool = False) -> tuple[bytes, dict[str, Any] | None]:
         try:
             data = json.loads(body)
         except ValueError:
@@ -200,10 +318,10 @@ class OllamaGuard:
             return body, None
         options = data.get("options") if isinstance(data.get("options"), dict) else {}
         num_ctx = int(options.get("num_ctx") or self.default_ctx)
-        if not options.get("num_ctx"):  # sem janela explícita o Ollama usaria a padrão (pequena): fixa a nossa
+        if not openai and not options.get("num_ctx"):  # sem janela explícita o Ollama usaria a padrão (pequena): fixa a nossa
             data["options"] = {**options, "num_ctx": num_ctx}
         model = str(data.get("model", "?"))
-        ratio = self.ratios.get(model, 1.0)
+        ratio = self.ratios.get(model, OPENAI_RATIO if openai else 1.0)
         fitted, info = fit_messages(messages, num_ctx, data.get("tools"), ratio)
         data["messages"] = fitted
         if attempt == 0:
@@ -227,7 +345,7 @@ class OllamaGuard:
 
     def _learn(self, meta: dict[str, Any] | None, tail: bytes) -> None:
         self._record(meta, tail)
-        found = _EVAL_COUNT.findall(tail)
+        found = _EVAL_COUNT.findall(tail) or _PROMPT_TOKENS.findall(tail)
         if not meta or not found or meta["raw"] <= 0:
             return
         real = int(found[-1])
@@ -249,15 +367,16 @@ class OllamaGuard:
 
     def _handle(self, req: BaseHTTPRequestHandler, body: bytes) -> None:
         path = req.path
-        chat = req.command == "POST" and path.split("?")[0] == "/api/chat"
+        kind = CHAT_PATHS.get(path.split("?")[0]) if req.command == "POST" else None
+        chat = kind is not None
         attempt = 0
         while True:
-            sent, meta = self._adjust(body, attempt) if chat else (body, None)
+            sent, meta = self._adjust(body, attempt, kind == "openai") if chat else (body, None)
             try:
                 conn, resp = self._upstream(req, path, sent)
             except OSError as exc:
-                self.log(f"Ollama não respondeu em {self.up_host}:{self.up_port} ({exc})")
-                msg = json.dumps({"error": f"Ollama indisponível: {exc}"}).encode()
+                self.log(f"O motor de IA não respondeu em {self.up_host}:{self.up_port} ({exc})")
+                msg = json.dumps({"error": f"Motor de IA indisponível: {exc}"}).encode()
                 req.send_response(502)
                 req.send_header("Content-Type", "application/json")
                 req.end_headers()
@@ -267,7 +386,16 @@ class OllamaGuard:
             if resp.status >= 400:  # erros são curtos: lê tudo e registra antes de responder
                 data = resp.read()
                 text = data.decode("utf-8", "replace")
-                self.log(f"Ollama respondeu {resp.status} em {path}: {text[:300]}")
+                self.log(f"O motor respondeu {resp.status} em {path}: {text[:300]}")
+                over = _OVER_CTX.search(text) if meta and "exceeds the context window" in text.lower() else None
+                if over and attempt < MAX_RETRIES and meta["raw"] > 0:  # o motor contou mais tokens que a estimativa: aprende o fator e refaz encurtando
+                    conn.close()
+                    attempt += 1
+                    model = meta["model"]
+                    seen = int(over.group(1)) / meta["raw"] * 1.05
+                    self.ratios[model] = min(MAX_RATIO, max(self.ratios.get(model, 1.0) * RETRY_FACTOR, seen))
+                    self.log(f"   O motor contou {over.group(1)} tokens (estimei ~{int(meta['raw'])}): refazendo com fator {self.ratios[model]:.2f} (tentativa {attempt + 1} de {MAX_RETRIES + 1}).")
+                    continue
                 if meta and resp.status == 500 and "no user query" in text.lower() and attempt < MAX_RETRIES:
                     conn.close()
                     attempt += 1
@@ -286,10 +414,22 @@ class OllamaGuard:
                 req.wfile.write(data)
             else:
                 tail = b""
+                ctype = (resp.getheader("Content-Type") or "").lower()
+                repair = ToolArgsRepair(self.log) if kind == "openai" and "text/event-stream" in ctype else None
+                if kind == "openai" and "application/json" in ctype:  # resposta sem fluxo: lê inteira e confere os argumentos
+                    whole = resp.read()
+                    tail = whole[-4096:]
+                    req.wfile.write(repair_body(whole, self.log))
+                    self._learn(meta, tail)
+                    return
                 while chunk := resp.read1(8192):
-                    req.wfile.write(chunk)
-                    req.wfile.flush()
                     tail = (tail + chunk)[-4096:]
+                    chunk = repair.feed(chunk) if repair else chunk
+                    if chunk:
+                        req.wfile.write(chunk)
+                        req.wfile.flush()
+                if repair and (rest := repair.flush()):
+                    req.wfile.write(rest)
                 self._learn(meta, tail)
         except (BrokenPipeError, ConnectionResetError):
             pass  # o navegador parou a geração

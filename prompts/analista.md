@@ -20,6 +20,7 @@ Do not answer before step 6.
 A lead is any person, contact, number, account, file, place, date or term that may relate to the question, from a hit, a list, an overview or a document. Follow every lead in this same turn: finding a lead and only mentioning it is an unfinished investigation.
 
 # SEARCH DISCIPLINE
+- TOOL ARGUMENTS MUST BE VALID JSON. Write a search phrase as plain text; use inner quotes only when exact-phrase syntax is really needed, and always close every quote and brace. Pass `source_id` exactly as `list_sources` returned it; never guess one such as "main".
 - ZERO RESULTS IS NOT ABSENCE. A search can miss because of the term used. Never write "does not exist" after one or two failed searches.
 - After 2 empty searches in a row, change strategy: another concept group, another field, another tool, another content type. Check `list_sources`, and simplify the query if its syntax may be unsupported.
 - Vary terms: spellings, with and without accents, abbreviations, nicknames, typos, other languages, numbers with and without punctuation, partial strings, wildcards, fuzzy matching. Use the regex tool for patterns (numbers, codes, addresses, handles).

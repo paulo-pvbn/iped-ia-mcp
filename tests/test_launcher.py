@@ -443,3 +443,78 @@ def test_bookmark_prefix_default_and_override():
     assert wl.bookmark_prefix({}) == "[IA]"
     assert wl.bookmark_prefix({"prefixo_marcador": " [Minha IA] "}) == "[Minha IA]"
     assert wl.bookmark_prefix({"prefixo_marcador": ""}) == ""
+
+
+def test_provision_with_strata_adds_openai_connection_and_skips_ollama_params():
+    import http.server
+    import json as _json
+    import threading
+
+    seen = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def _send(self, obj, code=200):
+            body = _json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            seen.append(("GET", self.path))
+            if self.path == "/ollama/config":
+                self._send({"OLLAMA_API_CONFIGS": {}})
+            elif self.path == "/api/models":
+                self._send({"data": [{"id": "qwen3:8b", "owned_by": "ollama"}, {"id": "qwen-flash", "owned_by": "openai"}]})
+            else:
+                self._send({"status": True})
+
+        def do_POST(self):
+            body = _json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            seen.append(("POST", self.path, body))
+            self._send({"token": "T"} if self.path.endswith("/signin") else body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    ok, msg = launcher.provision_open_webui(
+        base, "http://127.0.0.1:8000/mcp", "tok", "PROMPT", model="qwen-flash",
+        ollama_url="http://127.0.0.1:11434", openai_url="http://127.0.0.1:11435/v1", engine="strata",
+    )  # fmt: skip
+    srv.shutdown()
+    assert ok, msg
+    posts = {p[1]: p[2] for p in seen if p[0] == "POST"}
+    oa = posts["/openai/config/update"]
+    assert oa["ENABLE_OPENAI_API"] is True and oa["OPENAI_API_BASE_URLS"] == ["http://127.0.0.1:11435/v1"] and oa["OPENAI_API_KEYS"]
+    assert posts["/ollama/config/update"]["OLLAMA_BASE_URLS"] == ["http://127.0.0.1:11434"]  # a conexão do Ollama é mantida
+    model = posts["/api/v1/models/create"]
+    assert model["base_model_id"] == "qwen-flash"
+    assert "num_ctx" not in model["params"] and "keep_alive" not in model["params"]
+    assert model["params"]["system"] == "PROMPT" and model["params"]["function_calling"] == "native"
+
+
+def test_strata_env_for_open_webui():
+    from iped_mcp import llm_backends as llm
+
+    env = llm.openai_env("http://127.0.0.1:11435/v1")
+    assert env["ENABLE_OPENAI_API"] == "True" and env["OPENAI_API_BASE_URLS"].endswith("/v1")
+
+
+def test_strata_model_choice_uses_saved_model_when_still_listed():
+    from iped_mcp import llm_backends as llm
+
+    found = llm.Backend("strata", "http://s", ["qwen-a", "qwen-b"])
+    assert launcher._strata_model(found, {"modelo_strata": "qwen-b"}) == "qwen-b"
+    assert launcher._strata_model(found, {"modelo_strata": "sumiu"}) == "qwen-a"  # não está mais na lista: o primeiro
+    assert launcher._strata_model(found, {}) == "qwen-a"
+
+
+def test_review_shows_strata_model_instead_of_ollama_model():
+    from iped_mcp import wizard as wz
+
+    state = wz.State(task=wz.CHAT, iped="I", destino="D", modelo="qwen3.8:27b")
+    assert dict(wz.review(state))["Modelo de IA"] == "qwen3.8:27b"
+    assert dict(wz.review(state, "Strata: qwen4-35b"))["Modelo de IA"] == "Strata: qwen4-35b"
