@@ -11,6 +11,7 @@ from requests.adapters import HTTPAdapter
 from dotenv import load_dotenv
 
 from iped_mcp.config import WORKERS
+from iped_mcp.lucene import escape_field_colons
 
 load_dotenv()
 
@@ -59,7 +60,7 @@ class IPEDClient:
         timeout: float | None = None,
     ) -> list[dict[str, Any]]:
         """Busca documentos por query Lucene, opcionalmente restrita a um source."""
-        params: dict[str, str] = {"q": query}
+        params: dict[str, str] = {"q": escape_field_colons(query)}
         if source_id:
             params["sourceID"] = source_id
         return self._get("search", params=params, timeout=timeout)["data"]
