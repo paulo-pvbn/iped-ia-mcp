@@ -1591,7 +1591,7 @@ class App:  # pragma: no cover - interface gráfica (não roda sem display)
         net = tk.StringVar(value="Internet: testando o acesso aos endereços de instalação…")
         ttk.Label(win, textvariable=net, style="Warn.TLabel", wraplength=840, justify="left").pack(anchor="w", padx=24, pady=(6, 0))
         ttk.Label(win, style="Muted.TLabel", wraplength=840, justify="left",
-                  text="Na primeira vez, instalar Ollama, modelo, Java, pacotes Python e Open WebUI baixa arquivos da internet (alguns GB). "
+                  text="Na primeira vez, instalar Java, pacotes Python e Open WebUI (e, se usar o Ollama, ele e o modelo) baixa arquivos da internet (alguns GB). Com o Strata, o motor e o modelo já são os dele. "
                        "Depois de instalado, tudo roda neste computador, sem internet.").pack(anchor="w", padx=24, pady=(2, 0))
 
         def net_test() -> None:
