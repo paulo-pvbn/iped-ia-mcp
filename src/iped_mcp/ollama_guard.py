@@ -351,7 +351,7 @@ class OllamaGuard:
         real = int(found[-1])
         seen = real / meta["raw"]
         model = meta["model"]
-        self.log(f"   Ollama leu {real} tokens (estimei ~{int(meta['raw'])}; relação {seen:.2f})")
+        self.log(f"   O motor leu {real} tokens (estimei ~{int(meta['raw'])}; relação {seen:.2f})")
         if seen > self.ratios.get(model, 1.0):
             self.ratios[model] = min(MAX_RATIO, seen)
             self.log(f"   Estimativa corrigida para {model}: fator {self.ratios[model]:.2f}")

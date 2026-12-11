@@ -329,10 +329,15 @@ def check_all(iped_root: str = "", ollama_url: str = "http://127.0.0.1:11434", e
         out.append(Dep("ollama", label, "ia", MISSING if need_ollama else OPTIONAL, "Não instalado", required=need_ollama, plan=_winget("Ollama.Ollama", kind="ollama"),
                        why="Roda o modelo de IA neste computador. Se a instalação automática falhar, o programa mostra o passo a passo manual."))  # fmt: skip
     sugg = suggest_model(gpu[1] if gpu else None)
-    if models:
+    if strata is not None:
+        # Com o Strata em uso, o modelo é o que ele carregou; o Ollama (alternativa) não exige modelo.
+        used = ", ".join(list(getattr(strata, "models", []))[:2])
+        extra = f" (no Ollama há {len(models)} baixado(s))" if models else ""
+        out.append(Dep("model", "Modelo de IA", "ia", OK, f"Usando o do Strata: {used}{extra}"))
+    elif models:
         out.append(Dep("model", "Modelo de IA", "ia", OK, f"{len(models)} baixado(s) no Ollama: {', '.join(models[:3])}{'…' if len(models) > 3 else ''}", required=need_ollama))
     else:
-        out.append(Dep("model", "Modelo de IA", "ia", MISSING if need_ollama else OPTIONAL, "Nenhum modelo baixado" if need_ollama else "Nenhum modelo baixado no Ollama (não precisa com o Strata)",
+        out.append(Dep("model", "Modelo de IA (Ollama)", "ia", MISSING if need_ollama else OPTIONAL, "Nenhum modelo baixado" if need_ollama else "Nenhum modelo baixado no Ollama",
                        required=need_ollama, why=f"Sugestão para a sua placa: {sugg} (baixa alguns GB, uma vez só).",
                        plan=Plan("pull", (sugg,), f"Baixa {sugg} pelo Ollama (inicia o Ollama sozinho se estiver parado).")))  # fmt: skip
     if env.python_ok_for_webui():
