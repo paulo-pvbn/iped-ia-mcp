@@ -98,6 +98,34 @@ Dicas: com pouca memória, **menos ferramentas ligadas** e **contexto menor** de
 
 Em ambos, o programa corta os resultados de busca mais antigos antes de estourar o contexto, para não perder a sua pergunta nem as instruções.
 
+## Parâmetros do modelo: temperatura, top K e top P
+
+O "Analista IPED" já vem com os parâmetros ajustados para análise de evidências. Você **não precisa mexer** neles:
+
+| Parâmetro | Valor | Para que serve |
+|---|---|---|
+| **Temperatura** | 0,3 | Quanto o modelo "arrisca". Baixa = respostas estáveis e fiéis ao que a ferramenta devolveu. 0 seria sempre a mesma escolha e pode entrar em repetição, por isso não usamos 0 |
+| **Top K** | 20 | Só os 20 candidatos mais prováveis de cada palavra podem ser escolhidos |
+| **Top P** | 0,8 | Entre eles, só os que somam 80% da probabilidade |
+| Penalidade de repetição | desligada | Ela atrapalha copiar números, nomes e hashes exatos |
+
+O Strata aceita `temperature`, `top_p` e `top_k` em cada pedido (segundo a documentação dele, que também diz que o top K guarda no máximo 64 candidatos). No Ollama, o Open WebUI repassa os mesmos valores.
+
+### Simulação do efeito (não é medição)
+
+O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilustrativa** de candidatos (um modelo real tem milhares, com outras proporções), o que cada combinação faz num ponto de escolha incerto. Rode `python scripts/simular_parametros.py` para repetir.
+
+| Configuração | Candidatos que ainda podem ser escolhidos | Duas execuções fazem a mesma escolha | Sai algum candidato improvável em 100 escolhas |
+|---|---|---|---|
+| Criativo (temp 1,0, top P 1,0, sem top K) | 32 | 5,8% | 100% |
+| Anterior do programa (temp 0,5, top P 0,6) | 3 | 42,3% | 0,0% |
+| **Atual** (temp 0,3, top P 0,8, top K 20) | 2 | 60,7% | 0,0% |
+| Rígido (temp 0,1, top P 0,5, top K 10) | 1 | 100% | 0,0% |
+
+*Improvável* = candidato com menos de 5% no modelo puro; é a fonte típica de erros e de "viagens" na resposta.
+
+**Como ler:** soltar os parâmetros (linha "Criativo") quase garante que algum candidato improvável apareça numa resposta longa. As três últimas linhas eliminam isso; a "Atual" deixa a resposta mais estável que a anterior, mas ainda deixa o modelo escolher entre alternativas ao decidir o que buscar. A linha "Rígido" é sempre igual e pode travar em repetição. **Isto mostra o sentido do efeito, não prevê a sua máquina**: o valor 0,3 não foi comparado com outros em testes reais com o seu modelo.
+
 ## 7. Se algo der errado
 
 | Sintoma | O que fazer |
@@ -115,5 +143,6 @@ Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia c
 ## 9. O que ainda não foi validado
 
 - O Strata só foi testado com o modelo e o computador citados na seção 3.
+- Os parâmetros de amostragem (temperatura 0,3, top P 0,8, top K 20) vêm de critério técnico e de uma simulação ilustrativa; ainda não foram comparados com outros valores em testes reais.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.

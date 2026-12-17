@@ -43,6 +43,7 @@ _GEN_COUNT = re.compile(rb'"eval_count"\s*:\s*(\d+)')
 _GEN_NS = re.compile(rb'"eval_duration"\s*:\s*(\d+)')
 _OVER_CTX = re.compile(r"prompt \((\d+) tokens\)")  # recusa do Strata: "request exceeds the context window: prompt (N tokens) leaves no room…"
 OPENAI_RATIO = 1.25  # sem `usage` na resposta a guarda não aprende; começa mais folgada no formato OpenAI
+_FINISH_NULL = re.compile(rb'"finish_reason"\s*:\s*null|^(?!.*"finish_reason")', re.DOTALL)  # sem fim de chamada neste evento
 _PROMPT_TOKENS = re.compile(rb'"prompt_tokens"\s*:\s*(\d+)')  # formato OpenAI (campo usage, quando o servidor o envia)
 CHAT_PATHS = {"/api/chat": "ollama", "/v1/chat/completions": "openai"}
 STATS_NAME = "uso-contexto.json"
@@ -122,6 +123,10 @@ class ToolArgsRepair:
         line = event.strip()
         if not line.startswith(b"data:") or line[5:].strip() == b"[DONE]":
             return event
+        if not self.args and b"tool_calls" not in line:  # evento de texto comum (a maioria): nada a conferir, sem decodificar o JSON
+            return event
+        if self.args and b"tool_calls" not in line and _FINISH_NULL.search(line):  # chamada em andamento e evento sem fim: só segue
+            return event
         try:
             data = json.loads(line[5:])
             choice = (data.get("choices") or [{}])[0]
@@ -194,9 +199,17 @@ def fit_messages(
     limit = max(0, num_ctx - ANSWER_RESERVE - tools_tokens)
     info = {"tokens": 0, "limit": limit, "tools": tools_tokens, "shortened": 0, "dropped": 0, "omitted": 0}
     out = [dict(m) for m in messages]
+    counts = [_message_tokens(m) for m in out]  # tokens de cada mensagem, calculados uma vez só (antes se refaziam a cada passo)
+    running = sum(counts)
 
     def total() -> int:
-        return int(sum(_message_tokens(m) for m in out) * ratio)
+        return int(running * ratio)
+
+    def retoken(i: int) -> None:  # só a mensagem alterada é contada de novo
+        nonlocal running
+        running -= counts[i]
+        counts[i] = _message_tokens(out[i])
+        running += counts[i]
 
     info["tokens"] = total()
     if num_ctx <= 0 or info["tokens"] <= limit:
@@ -213,6 +226,7 @@ def fit_messages(
             content = out[i]["content"]
             if len(content) > cap and not content.endswith(OMITTED):
                 out[i]["content"] = content[:cap] + MARK
+                retoken(i)
                 shortened.add(i)
         if total() <= limit:
             break
@@ -234,7 +248,9 @@ def fit_messages(
         if not found:
             break
         a, b = found[0]
+        running -= sum(counts[a:b])
         del out[a:b]
+        del counts[a:b]
         last_user -= b - a
         info["dropped"] += b - a
     for i, m in enumerate(out):  # 3) o que ainda estourar: omite os resultados, do mais antigo ao mais novo
@@ -242,6 +258,7 @@ def fit_messages(
             break
         if m.get("role") == "tool" and i > last_user >= 0 and m.get("content") != OMITTED:
             m["content"] = OMITTED
+            retoken(i)
             info["omitted"] += 1
     info["after"] = total()
     return out, info

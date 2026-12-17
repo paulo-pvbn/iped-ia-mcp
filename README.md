@@ -87,7 +87,7 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### O modelo "Analista IPED"
 
-- Parâmetros: temperatura 0,5, top P 0,6, janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- Parâmetros já configurados para análise forense: **temperatura 0,3, top P 0,8, top K 20** (sem penalidade de repetição, que atrapalha copiar números, nomes e hashes exatos; veja a [simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
 - **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
 
 ### Ferramentas que o modelo enxerga
@@ -102,6 +102,7 @@ Entre o Open WebUI e o motor de IA o programa sobe um pequeno intermediário loc
 - A conta de tokens é uma estimativa. Ele se **autocorrige**: com o Ollama, refaz a chamada com mais margem se vier "No user query found" (até 3 vezes) e aprende quantos tokens o modelo leu; com o Strata, aprende o fator pela recusa de contexto. O fator só sobe, nunca afrouxa.
 - **Conserta argumentos de ferramenta cortados** (JSON incompleto), comum em modelos locais.
 - Cada chamada vira uma linha no log, por exemplo `[contexto] chat #7 (modelo): ~13200 de 116986 tokens úteis (janela 131072): cabe.` Com o chat no ar, uma barra mostra o uso do contexto (verde, âmbar, vermelho) e a velocidade (tok/s); acima de 80 % aparece o aviso para começar uma nova conversa.
+- O cálculo é guardado por mensagem (cada mensagem é contada uma vez), então a guarda gasta cerca de 1 a 2 ms mesmo em conversas longas, e o conserto de argumentos pula os eventos de texto comum.
 - Se o motor estiver em outra máquina, `--ollama-url` continua valendo.
 
 ### Como o modelo busca melhor
