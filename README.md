@@ -377,7 +377,7 @@ Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_them
 ## Origem e histórico do fork
 
 - **Origem**: o projeto começou como fork de [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, que teve a ideia de expor a Web API do IPED a modelos de linguagem por MCP. As versões até a 1.4.3 usavam o servidor e as ferramentas dele, com o chat, o motor de IA local, a segurança e a janela acrescentados aqui.
-- **2.0.0, nova geração**: o programa foi completamente reescrito e redesenhado, ainda em Python: servidor e ferramentas novos, acesso assíncrono à Web API, contexto com cache e um lançador novo das Web APIs. Detalhes no [CHANGELOG](CHANGELOG.md).
+- **2.0.0, nova geração**: o programa foi completamente reescrito e redesenhado, ainda em Python: servidor e ferramentas novos, acesso assíncrono à Web API, contexto com cache e um lançador novo das Web APIs. A partir da 2.0.0 todo o código foi escrito do zero: nenhum arquivo de código do projeto original permanece. Detalhes no [CHANGELOG](CHANGELOG.md).
 - **Versões**: a janela da 0.6.x continua na release `v0.6.0` e na branch `estavel-v0.6`. Em 1.0 veio o assistente em etapas; em 1.1 o programa passou a rodar sem janela de terminal; em 1.3 o motor ficou só no Ollama com instalação automática; em **1.4** o **Strata** virou o motor prioritário, com o Ollama como alternativa. Cada versão tem notas na aba Releases.
 
 ## Colabore: testadores, colaboradores e quem quer melhorar a ferramenta

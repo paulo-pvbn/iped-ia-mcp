@@ -12,7 +12,8 @@ que inspirou a ideia quanto das versões anteriores deste repositório. A partir
 projeto inteiro fica sob a [licença MIT](LICENSE).
 
 A ideia de conversar com o IPED por MCP veio do projeto
-[`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, a quem fica o crédito.
+[`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, a quem fica o crédito. A partir da 2.0.0 todo o código foi escrito do zero: nenhum
+arquivo de código do projeto original permanece.
 
 ### Contexto com cache: o modelo gasta menos para saber mais
 
