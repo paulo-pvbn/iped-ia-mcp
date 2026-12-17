@@ -42,7 +42,7 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 
 1. Baixe o `iped-ia-mcp.exe` na aba **Releases** (Windows; não é assinado, confira o `.sha256`). O IPED (Java) e o Open WebUI não vão dentro dele.
 2. Dê dois cliques. A janela pergunta a tarefa (indexar um caso, abrir um já indexado ou conversar com a IA) e mostra só as etapas necessárias. Cada pessoa informa as suas pastas; nada vem preenchido.
-3. Na etapa de IA, deixe o **Motor de IA** em **Automático**: usa o Strata se estiver aberto com um modelo carregado, senão o Ollama (que o programa instala sozinho, junto com um modelo).
+3. Na etapa de IA, deixe o **Motor de IA** em **Automático**: usa o Strata se estiver aberto com um modelo carregado, senão o Ollama. O Strata você instala (passo a passo no [guia](docs/GUIA-IA.md#instalar-o-strata-e-o-ollama-passo-a-passo)); o Ollama o programa **tenta** instalar sozinho, mas isso nem sempre funciona e pode exigir instalação manual (o guia explica).
 4. Na etapa **Executar**, clique em **Chat com IA**. O programa sobe as Web APIs do IPED, o MCP, a guarda e o Open WebUI e abre o navegador.
 
 ```bash
@@ -54,14 +54,14 @@ python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases
 
 **O que esperar por tamanho de placa (simulação, não medição):**
 
-| Placa | Modelo sugerido | Contexto confortável | Escrita (tokens/s) | Análise típica* |
-|---|---|---|---|---|
-| 4 GB | Ollama `qwen3:4b` | 8K a 16K | 15 a 30 | ≈ 2 a 5 min |
-| 8 GB | Ollama `qwen3:8b` | até 32K | 25 a 45 | ≈ 1 a 2,5 min |
-| 16 GB | Ollama `qwen3:14b` | 64K a 128K | 20 a 40 | ≈ 1 a 2,5 min |
-| 16 GB + 64 GB RAM | Strata `Qwen4-35B-A3B` Compact | 64K a 128K | ≈ 24 (medido) | ≥ 1 min só de escrita |
+| Placa | Strata (recomendado) | Ollama (alternativa, estimativa) |
+|---|---|---|
+| 4 GB | Modelos pequenos como `Inkling 2 Mini`; velocidade não medida | `qwen3:4b`: 15 a 30 tok/s, análise ≈ 2 a 5 min |
+| 8 GB | `Qwen4-35B-A3B` (começa em 6 GB, somando placa + RAM); velocidade não medida | `qwen3:8b`: 25 a 45 tok/s, ≈ 1 a 2,5 min |
+| 16 GB | O mesmo, mais rápido com mais memória; não medido | `qwen3:14b`: 20 a 40 tok/s, ≈ 1 a 2,5 min |
+| 16 GB + 64 GB RAM | `Qwen4-35B-A3B` Compact, 64K a 128K: **≈ 24 tok/s (medido)** | (não aplicável) |
 
-\* Análise típica: a IA lê cerca de 40 mil tokens e escreve cerca de 1.500. Os números são **estimativas por faixa**; o único valor medido é o do Strata, numa máquina. Detalhes e explicação no [guia](docs/GUIA-IA.md#simulação-rápida-o-que-esperar-por-tamanho-de-placa).
+\* Análise típica: a IA lê cerca de 40 mil tokens e escreve cerca de 1.500. Os números do Ollama são **estimativas por faixa**; o único valor medido é o do Strata, numa máquina (16 GB de VRAM e 64 GB de RAM). Não medimos o Strata em 4 e 8 GB nem comparamos a velocidade dele com a do Ollama. Detalhes e explicação no [guia](docs/GUIA-IA.md#simulação-rápida-o-que-esperar-por-tamanho-de-placa).
 
 ## Motor de IA: Strata e Ollama
 
@@ -74,7 +74,7 @@ Ao iniciar o chat, o programa procura o Strata em `http://127.0.0.1:8080` (termi
 | **Somente Ollama** | Ignora o Strata, mesmo aberto |
 
 - **Strata** (prioritário): você instala e carrega o modelo; **o programa não instala o Strata**. O Open WebUI recebe uma conexão compatível com OpenAI, passando pela guarda de contexto. A janela de contexto vem do que o Strata informar (sem isso, 131072 tokens). O Strata **recusa** pedidos maiores que o contexto escolhido; a guarda percebe a recusa e refaz o pedido com menos texto antigo.
-- **Ollama** (alternativa): o programa instala (winget, ou o instalador oficial), baixa um dos modelos prontos (`qwen3:4b`, `8b`, `14b`, `30b`) conforme a memória da placa e o seleciona.
+- **Ollama** (alternativa, para quando o Strata não roda na sua placa ou não instalou): o programa **tenta** instalar (winget, ou o instalador oficial), **o que nem sempre funciona e pode exigir instalação manual**; depois baixa um dos modelos prontos (`qwen3:4b`, `8b`, `14b`, `30b`) conforme a memória da placa e o seleciona.
 - A escolha fica em `%APPDATA%\iped-ia-mcp\config.json` (`motor_ia`) ou em `--motor auto|strata|ollama`. O modelo do Strata fica em `modelo_strata`.
 - Menus: **IA → Motores de IA (Strata e Ollama)** (estado e escolha), **IA → Desempenho e contexto** (memória, o que cabe, ajustes do Ollama) e **IA → Dependências**.
 - Validado com o Strata e o modelo `Qwen4-35B-A3B` (versão Compact, 128K de contexto): executou as ferramentas do IPED pelo Open WebUI. Outros modelos e máquinas não foram testados. Trocar de motor no meio da conversa não é automático.
@@ -87,7 +87,7 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### O modelo "Analista IPED"
 
-- Parâmetros: temperatura 0,5, top P 0,6, janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- Parâmetros já configurados para análise forense: **temperatura 0,3, top P 0,8, top K 20** (sem penalidade de repetição, que atrapalha copiar números, nomes e hashes exatos; veja a [simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
 - **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
 
 ### Ferramentas que o modelo enxerga
@@ -102,6 +102,7 @@ Entre o Open WebUI e o motor de IA o programa sobe um pequeno intermediário loc
 - A conta de tokens é uma estimativa. Ele se **autocorrige**: com o Ollama, refaz a chamada com mais margem se vier "No user query found" (até 3 vezes) e aprende quantos tokens o modelo leu; com o Strata, aprende o fator pela recusa de contexto. O fator só sobe, nunca afrouxa.
 - **Conserta argumentos de ferramenta cortados** (JSON incompleto), comum em modelos locais.
 - Cada chamada vira uma linha no log, por exemplo `[contexto] chat #7 (modelo): ~13200 de 116986 tokens úteis (janela 131072): cabe.` Com o chat no ar, uma barra mostra o uso do contexto (verde, âmbar, vermelho) e a velocidade (tok/s); acima de 80 % aparece o aviso para começar uma nova conversa.
+- O cálculo é guardado por mensagem (cada mensagem é contada uma vez), então a guarda gasta cerca de 1 a 2 ms mesmo em conversas longas, e o conserto de argumentos pula os eventos de texto comum.
 - Se o motor estiver em outra máquina, `--ollama-url` continua valendo.
 
 ### Como o modelo busca melhor

@@ -318,8 +318,13 @@ def _api(method: str, url: str, body: object = None, token: str | None = None, t
 # As 33 ferramentas + prompt + resultado estouram 8k: o Ollama corta o começo da conversa
 # (inclusive a pergunta) e o template Qwen falha com "No user query found in messages".
 NUM_CTX = 131072  # janela padrão (~130 mil tokens): o usuário não precisa configurar nada
-TEMPERATURE = 0.5  # análise de evidências: respostas estáveis e fiéis ao que as ferramentas devolveram
-TOP_P = 0.6
+# Amostragem do "Analista IPED": análise de evidências pede respostas estáveis e fiéis ao que as ferramentas devolveram.
+# Temperatura baixa e top K/top P cortam os candidatos improváveis (fonte de erros); não baixamos a zero para o modelo
+# ainda poder variar os termos de busca e não entrar em repetição. Sem penalidade de repetição: ela atrapalha copiar
+# números, nomes e hashes exatos. Veja a simulação em docs/GUIA-IA.md e scripts/simular_parametros.py.
+TEMPERATURE = 0.3
+TOP_P = 0.8
+TOP_K = 20
 GUARD_PORT = 11435  # guarda de contexto entre o Open WebUI e o Ollama (11434)
 
 
@@ -412,7 +417,7 @@ def provision_open_webui(
         chosen = chosen or next((m for m in bases if m.get("owned_by") == owner), None) or (bases[0] if bases else None)
         if chosen is None:
             return False, "o Open WebUI não lista nenhum modelo (o " + ("Strata" if engine == "strata" else "Ollama") + " está aberto e tem modelo?)"
-        params = {"system": system_prompt, "function_calling": "native", "temperature": TEMPERATURE, "top_p": TOP_P}
+        params = {"system": system_prompt, "function_calling": "native", "temperature": TEMPERATURE, "top_p": TOP_P, "top_k": TOP_K}
         if engine != "strata":  # num_ctx e keep_alive só existem no Ollama
             params.update(num_ctx=max(4096, int(num_ctx or NUM_CTX)), keep_alive="30m")
         form = {
