@@ -7,6 +7,10 @@ Por baixo há um servidor **MCP** (FastMCP) com **38 ferramentas** que consultam
 > **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: escolher entre Strata e Ollama, modelo recomendado,
 > quanta memória o computador precisa e ajustes de contexto.
 
+> **Versão experimental.** O chat foi validado apenas com um modelo (Qwen4-35B-A3B no Strata) e um computador; as opções de indexação não foram testadas contra o IPED real, e a instalação automática do Ollama e os links de download não foram testados em um Windows real. Use com dados fictícios ou de treinamento até que seja validado para o seu caso.
+
+> **O que é novo aqui.** O IPED já tem recursos próprios de IA, como transcrição de áudio e reconhecimento facial. Este projeto não leva IA ao IPED: ele permite **conversar com o caso já indexado**. O servidor MCP e as ferramentas sobre a Web API do IPED são de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)); este repositório é um fork que acrescenta o chat, o motor de IA local e a segurança descritos abaixo.
+
 Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
 
 ## Sumário
@@ -48,9 +52,9 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 
 ```bash
 iped-ia-mcp.exe                                   # abre a janela
-iped-ia-mcp.exe --root "C:\CIAF\IPED431\iped-4.3.1" --cases-dir "D:\casos"   # modo console
+iped-ia-mcp.exe --root "C:\IPED\iped-4.3.1" --cases-dir "D:\casos"   # modo console
 iped-ia-mcp.exe --modo verificar                  # confere a cadeia de hash da auditoria
-python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases.json   # a partir do código
+python scripts/entry.py --root "C:\IPED\iped-4.3.1" --sources multicases.json   # a partir do código
 ```
 
 **O que esperar por tamanho de placa (simulação, não medição):**
@@ -345,7 +349,7 @@ Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_them
 Este projeto é feito para quem trabalha com perícia e análise de dados no IPED, e melhora com o uso real. Se você quer ajudar, qualquer contribuição vale:
 
 - **Testar** em outros computadores e placas (4, 8, 12, 16 GB ou mais) e contar quanto de velocidade, memória e contexto funcionou. Os números medidos por vocês substituem as simulações dos guias.
-- **Comparar** Strata e Ollama, e os modelos recomendados, com casos reais (sem enviar dados sigilosos).
+- **Comparar** Strata e Ollama, e os modelos recomendados, com **dados fictícios ou de treinamento**. Não use a ferramenta em investigações reais: ela é experimental e ainda não foi validada para esse uso.
 - **Relatar problemas** e sugerir melhorias abrindo uma [issue](../../issues), dizendo a versão do programa, o motor usado e o que aconteceu.
 - **Contribuir com código ou documentação** por pull request; o [guia para leigos](docs/GUIA-IA.md) e a seção Desenvolvimento acima mostram como rodar os testes.
 
