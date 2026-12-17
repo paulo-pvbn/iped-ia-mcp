@@ -1,25 +1,211 @@
-# iped_mcp
+# iped-ia-mcp
 
-MCP server (FastMCP) para interagir com dados telemáticos indexados no IPED.
+Conversar com um caso do **IPED** usando uma IA que roda **no seu computador**. O programa liga o IPED a um chat
+([Open WebUI](https://github.com/open-webui/open-webui)) e a um motor de IA local, o **[Strata](https://github.com/Niko1221/Strata)** (prioritário) ou o **Ollama**.
+Por baixo há um servidor **MCP** (FastMCP) com **38 ferramentas** que consultam os dados indexados pelo IPED.
 
-> ## Este repositório é um fork: o que é do original e o que foi acrescentado
->
-> - **Original** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), autoria de Caio): o servidor MCP
->   e as ~37 tools sobre a Web API do IPED, o roteamento multi-endpoint e o `web-api-launcher.py`.
->   **Nada disso foi alterado.**
-> - **Acrescentado neste fork** (para usar com o Open WebUI e distribuir como programa):
->   token e escuta só em 127.0.0.1, auditoria em cadeia de hash, tools de remoção de marcadores sob controle
->   (`IPED_MCP_ALLOW_DESTRUCTIVE`), prompt do analista, launcher, e o executável `iped-ia-mcp`
->   (Windows, na aba Releases). Veja a seção "Open WebUI (fork…)" abaixo.
-> - Para fazer o seu modelo conversar com os casos: use o executável deste repositório + Open WebUI + Ollama.
+> **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: escolher entre Strata e Ollama, modelo recomendado,
+> quanta memória o computador precisa e ajustes de contexto.
 
-> **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: como escolher entre Strata e Ollama, o modelo recomendado, quanta memória o computador precisa e os ajustes de contexto.
+Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
 
-- Endpoints IPED: variáveis de ambiente `IPED_ENDPOINTS` (múltiplos) ou
-  `IPED_URL` (único, padrão `http://localhost:1234`)
-- Transporte: HTTP (streamable) em `http://127.0.0.1:8000/mcp`
+## Sumário
 
-## Multi-endpoint
+1. [Como funciona](#como-funciona)
+2. [Começando](#começando)
+3. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
+4. [Chat no Open WebUI](#chat-no-open-webui)
+5. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
+6. [A janela do programa](#a-janela-do-programa)
+7. [Segurança e auditoria](#segurança-e-auditoria)
+8. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
+9. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
+10. [Desenvolvimento](#desenvolvimento)
+11. [Origem e histórico do fork](#origem-e-histórico-do-fork)
+
+## Como funciona
+
+```
+ IPED Web API  ──►  Servidor MCP  ──►  Guarda de contexto  ──►  Open WebUI (chat "Analista IPED")
+ (só 127.0.0.1)     (ferramentas)      (127.0.0.1:11435)              │
+                                                                       ▼
+                                                        Strata (127.0.0.1:8080 ou :47831)
+                                                        ou Ollama (127.0.0.1:11434)
+```
+
+- O **IPED** indexa o caso; sua **Web API** responde às buscas.
+- O **servidor MCP** (`http://127.0.0.1:8000/mcp`) traduz as ferramentas (buscar, ler, WhatsApp, marcadores…) em chamadas à Web API. **Ele não chama nenhuma IA**: quem conversa com o modelo é o Open WebUI.
+- A **guarda de contexto** fica entre o Open WebUI e o motor de IA e evita que a conversa estoure a janela do modelo.
+- O **Open WebUI** é a tela de conversa. O programa o configura sozinho, com o modelo **Analista IPED** e as ferramentas já ligadas.
+
+## Começando
+
+1. Baixe o `iped-ia-mcp.exe` na aba **Releases** (Windows; não é assinado, confira o `.sha256`). O IPED (Java) e o Open WebUI não vão dentro dele.
+2. Dê dois cliques. A janela pergunta a tarefa (indexar um caso, abrir um já indexado ou conversar com a IA) e mostra só as etapas necessárias. Cada pessoa informa as suas pastas; nada vem preenchido.
+3. Na etapa de IA, deixe o **Motor de IA** em **Automático**: usa o Strata se estiver aberto com um modelo carregado, senão o Ollama (que o programa instala sozinho, junto com um modelo).
+4. Na etapa **Executar**, clique em **Chat com IA**. O programa sobe as Web APIs do IPED, o MCP, a guarda e o Open WebUI e abre o navegador.
+
+```bash
+iped-ia-mcp.exe                                   # abre a janela
+iped-ia-mcp.exe --root "C:\CIAF\IPED431\iped-4.3.1" --cases-dir "D:\casos"   # modo console
+iped-ia-mcp.exe --modo verificar                  # confere a cadeia de hash da auditoria
+python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases.json   # a partir do código
+```
+
+## Motor de IA: Strata e Ollama
+
+Ao iniciar o chat, o programa procura o Strata em `http://127.0.0.1:8080` (terminal, `strata launch`) e `http://127.0.0.1:47831` (aplicativo de janela), listando `/v1/models` (3 s cada). O campo **Motor de IA** da etapa **IA** tem três opções:
+
+| Opção | O que acontece |
+|---|---|
+| **Automático** (padrão) | Strata se responder com pelo menos um modelo; senão Ollama |
+| **Somente Strata** | Se o Strata não responder, o chat não inicia e a mensagem diz o que abrir |
+| **Somente Ollama** | Ignora o Strata, mesmo aberto |
+
+- **Strata** (prioritário): você instala e carrega o modelo; **o programa não instala o Strata**. O Open WebUI recebe uma conexão compatível com OpenAI, passando pela guarda de contexto. A janela de contexto vem do que o Strata informar (sem isso, 131072 tokens). O Strata **recusa** pedidos maiores que o contexto escolhido; a guarda percebe a recusa e refaz o pedido com menos texto antigo.
+- **Ollama** (alternativa): o programa instala (winget, ou o instalador oficial), baixa um dos modelos prontos (`qwen3:4b`, `8b`, `14b`, `30b`) conforme a memória da placa e o seleciona.
+- A escolha fica em `%APPDATA%\iped-ia-mcp\config.json` (`motor_ia`) ou em `--motor auto|strata|ollama`. O modelo do Strata fica em `modelo_strata`.
+- Menus: **IA → Motores de IA (Strata e Ollama)** (estado e escolha), **IA → Desempenho e contexto** (memória, o que cabe, ajustes do Ollama) e **IA → Dependências**.
+- Validado com o Strata e o modelo `Qwen4-35B-A3B` (versão Compact, 128K de contexto): executou as ferramentas do IPED pelo Open WebUI. Outros modelos e máquinas não foram testados. Trocar de motor no meio da conversa não é automático.
+
+Detalhes, modelo recomendado, tabela de memória e solução de problemas: **[docs/GUIA-IA.md](docs/GUIA-IA.md)**.
+
+## Chat no Open WebUI
+
+O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (porta **3737**; dados em `%APPDATA%\iped-ia-mcp\openwebui\data-local`), cadastra o servidor MCP do IPED (URL e token da execução), cria o modelo **Analista IPED** e abre o navegador. Validado contra o Open WebUI 0.13; versões muito diferentes podem exigir cadastro manual (o programa avisa). Se o Open WebUI faltar, o botão oferece instalar um ambiente próprio em `%APPDATA%\iped-ia-mcp\openwebui` (Python 3.11 e internet).
+
+### O modelo "Analista IPED"
+
+- Parâmetros: temperatura 0,5, top P 0,6, janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
+
+### Ferramentas que o modelo enxerga
+
+Cada ferramenta ocupa contexto (a lista inteira passa de 9 mil tokens). O menu **IA → Ferramentas da IA…** lista todas, agrupadas (Geral, Regex, UFED, WhatsApp, Marcadores), mostra o total de tokens e deixa ligar e desligar cada uma; vale no próximo chat. O padrão são as **12 essenciais**: `list_sources`, `search`, `topic_search`, `doc_info`, `doc_text`, `whatsapp_overview`, `whatsapp_account`, `whatsapp_conversation`, `whatsapp_text_search`, `bookmarks_list`, `bookmarks_create`, `bookmarks_add`. Regex e UFED ficam desligadas. Pela linha de comando: `--ferramentas busca,doc_info,...`. O servidor MCP em si continua expondo todas as ferramentas a outros clientes.
+
+### Guarda de contexto
+
+Entre o Open WebUI e o motor de IA o programa sobe um pequeno intermediário local (`127.0.0.1:11435`, só biblioteca padrão). Toda chamada de chat passa por ele:
+
+- Se a conversa (prompt + ferramentas + resultados) passa da janela do modelo, ele **encurta os resultados de ferramentas mais antigos** (depois descarta turnos antigos), mantendo sempre o prompt e a pergunta.
+- A conta de tokens é uma estimativa. Ele se **autocorrige**: com o Ollama, refaz a chamada com mais margem se vier "No user query found" (até 3 vezes) e aprende quantos tokens o modelo leu; com o Strata, aprende o fator pela recusa de contexto. O fator só sobe, nunca afrouxa.
+- **Conserta argumentos de ferramenta cortados** (JSON incompleto), comum em modelos locais.
+- Cada chamada vira uma linha no log, por exemplo `[contexto] chat #7 (modelo): ~13200 de 116986 tokens úteis (janela 131072): cabe.` Com o chat no ar, uma barra mostra o uso do contexto (verde, âmbar, vermelho) e a velocidade (tok/s); acima de 80 % aparece o aviso para começar uma nova conversa.
+- Se o motor estiver em outra máquina, `--ollama-url` continua valendo.
+
+### Como o modelo busca melhor
+
+- **`search` já explica os resultados**: para os primeiros (`preview`, padrão 8) devolve nome, caminho, data e o **trecho onde o termo aparece**, sem uma chamada `doc_info` por item.
+- **`topic_search`**: a busca livre do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Esta ferramenta roda cada termo **escolhido pelo próprio modelo** como consulta separada, com a contagem por termo e a união. **Não há lista de temas nem de sinônimos embutida**: quem decide o que procurar é o modelo.
+- **Campos com `:` no nome** (`audio:transcription`, `ufed:...`, `Communication:From`) precisam de barra (`audio\:transcription`) ou o IPED responde HTTP 500. O programa coloca a barra sozinho nas buscas.
+
+### GPU de 8 GB
+
+Modelos acima de ~9B parâmetros não cabem na placa e rodam em parte na CPU, muito lentos. Com 8 GB use um modelo de 4B a 8B (ex.: `qwen3:8b`) e deixe só as ferramentas de que precisa. A janela avisa quando o modelo escolhido é grande. Com Ollama, `OLLAMA_FLASH_ATTENTION=1` e `OLLAMA_KV_CACHE_TYPE=q8_0` ajudam; o botão **Aplicar ajustes no Ollama** grava essas variáveis.
+
+## Ferramentas do IPED (comandos)
+
+Nomes como o agente os vê no Open WebUI e no opencode (prefixo `iped_` = nome do servidor; no código, as funções não levam o prefixo). **34 ficam ativas por padrão**; as 4 de remoção de marcadores só ligam com `IPED_MCP_ALLOW_DESTRUCTIVE=1` (veja [Segurança](#segurança-e-auditoria)). Toda busca exige `source_id` (use `iped_list_sources`). Os parâmetros vêm do código; `*` marca os obrigatórios.
+
+#### Descobrir e buscar
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_list_sources` | Lista os sources registrados no IPED (`GET /sources/`) | — |
+| `iped_search` | Busca Lucene livre: contagem total + amostra de doc IDs | `query`*, `source_id`*, `limit`, `extra_filters`, `preview` |
+| `iped_topic_search` | Roda vários termos escolhidos pelo modelo, cada um como busca separada (radical automático em palavras longas), com contagem por termo e união | `source_id`*, `terms`*, `expand`, `limit_per_term`, `extra_filters` |
+
+#### Ler documentos
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_doc_info` | Propriedades de um documento (conjunto curado, `fields` ou `all`) | `source_id`*, `doc_id`*, `fields`, `all` |
+| `iped_doc_text` | Texto extraído de um documento (truncado, paginado) | `source_id`*, `doc_id`*, `max_chars`, `offset` |
+| `iped_get_document` | Retorna as `properties` completas de um documento | `source_id`*, `doc_id`* |
+| `iped_doc_export` | Baixa o arquivo bruto de um documento para o disco | `source_id`*, `doc_id`*, `dest_dir`* |
+| `iped_thumb_export` | Baixa a thumbnail de um documento para o disco | `source_id`*, `doc_id`*, `dest_dir`* |
+
+#### Regex (CPF, CNPJ, URL…)
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_regex_list_types` | Tipos `Regex:*` disponíveis no source (CNPJ, CPF, URL, etc.) | `source_id`*, `sample_size` |
+| `iped_regex_stats` | Matches e valores distintos de um tipo `Regex:*` | `source_id`*, `attribute`* |
+| `iped_regex_top_values` | Top valores mais frequentes de um tipo `Regex:*` | `source_id`*, `attribute`*, `top` |
+| `iped_regex_value_docs` | Docs onde um valor específico de um tipo `Regex:*` aparece | `source_id`*, `attribute`*, `value`*, `limit` |
+| `iped_regex_export_csv` | Exporta a tabela de frequência de um tipo `Regex:*` como CSV | `source_id`*, `attribute`*, `output_dir` |
+
+#### UFED (extração de celular)
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_ufed_device_info` | Device Information do source: tabela nome/valor (IMEI, ICCID, IMSI, MSISDN, Serial, modelo, SO, Apple ID, operadora, etc.) | `source_id`* |
+| `iped_ufed_list_fields` | Referência dos campos `ufed:`: indexados (buscáveis) e não indexados (retornam HTTP 500) | — |
+| `iped_ufed_search` | Busca documentos por atributo `ufed:` (escape `ufed\:` tratado internamente); retorna `id`, `name` e o campo buscado (+ `ufed:EntryValue` quando `attribute` é `EntryName`) | `source_id`*, `attribute`*, `value`, `values`, `extra_filters`, `limit` |
+
+#### WhatsApp
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_whatsapp_overview` | Triagem do WhatsApp no source: totais, período, série mensal, conversas distintas e top interlocutores | `source_id`*, `top` |
+| `iped_whatsapp_account` | Conta do dono do WhatsApp: JID, número, nome de exibição e status | `source_id`* |
+| `iped_whatsapp_conversation` | Analisa uma conversa privada: volume total, período, intensidade e divisão enviado/recebido | `source_id`*, `number`*, `granularity` |
+| `iped_whatsapp_conversation_window` | Analisa uma conversa privada numa janela de tempo, segmentada por tipo (texto, áudio, imagem, vídeo, PDF) | `source_id`*, `number`*, `start`*, `end`* |
+| `iped_whatsapp_text_search` | Busca um termo em todas as conversas privadas (corpo da mensagem, transcrição de áudio e texto de PDF) | `source_id`*, `term`*, `top` |
+| `iped_whatsapp_export_conversation` | Exporta as mensagens de uma conversa privada para um JSON local (texto, transcrição de áudio, texto de PDF) | `source_id`*, `number`*, `start`, `end`, `limit`, `output_dir` |
+| `iped_whatsapp_profile_photo` | Baixa a foto de perfil cacheada de um número (dono ou interlocutor) | `source_id`*, `number`*, `dest_dir`* |
+| `iped_whatsapp_reference` | Referência validada de campos, padrões de name, marcadores de tipo e queries canônicas do WhatsApp | — |
+
+#### Marcadores (bookmarks)
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_bookmarks_list` | Lista os nomes dos bookmarks | `source_id`* |
+| `iped_bookmarks_docs` | Docs de um bookmark (IDs por source, paginado) | `bookmark`*, `source_id`*, `limit`, `offset` |
+| `iped_bookmarks_create` | Cria um bookmark vazio | `name`*, `source_id`* |
+| `iped_bookmarks_add` | Adiciona documentos a um bookmark | `bookmark`*, `docs`*, `source_id`* |
+| `iped_bookmarks_save_search` | Executa uma busca Lucene e salva os resultados num bookmark | `bookmark`*, `query`*, `source_id`*, `limit` |
+| `iped_bookmarks_report` | Amostra de documentos de um bookmark com propriedades-chave | `bookmark`*, `source_id`*, `limit` |
+| `iped_bookmarks_download` | Baixa todos os arquivos de um bookmark para uma pasta local | `bookmark`*, `dest_dir`*, `source_id`* |
+| `iped_bookmarks_download_info` | Exporta todas as informações textuais estruturadas de um bookmark para um arquivo JSON | `bookmark`*, `dest_dir`*, `source_id`* |
+| `iped_bookmarks_create_from_file` | Cria um bookmark a partir de um txt (1 doc ID ou MD5 por linha) | `name`*, `path`*, `source`* |
+| `iped_bookmarks_add_from_file` | Adiciona a um bookmark os docs de um txt | `bookmark`*, `path`*, `source`* |
+
+#### Marcadores: remoção (desligadas por padrão)
+
+| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+|---|---|---|
+| `iped_bookmarks_remove` | Remove documentos de um bookmark | `bookmark`*, `docs`*, `source_id`* |
+| `iped_bookmarks_rename` | Renomeia um bookmark | `old_name`*, `new_name`*, `source_id`* |
+| `iped_bookmarks_delete` | Exclui um bookmark (não os documentos indexados) | `bookmark`*, `source_id`* |
+| `iped_bookmarks_remove_from_file` | Remove de um bookmark os docs de um txt | `bookmark`*, `path`*, `source`* |
+
+Campos `ufed:` indexados: `EntryName`, `EntryValue`, `EntryCategory`, `Source`, `extractionName`, `Name`, `URL`, `ChangeTime`, `decoding_confidence`, `isrelated`, `fs`, `MD5`, `SHA256`. Não indexados (a busca devolve HTTP 500): `local_path`, `labels`.
+
+## A janela do programa
+
+Assistente em etapas, tema escuro e menus suspensos (duplo clique no `.exe`, sem argumentos; com `--root`, `--cases-dir`… usa o modo console). A primeira etapa pergunta a **tarefa**:
+
+| Tarefa | Etapas |
+|---|---|
+| Indexar um novo caso | Tarefa, IPED, Evidências, Pasta do caso, Processamento, Assistente de IA, Revisar, Executar |
+| Abrir um caso já indexado | Tarefa, Pasta do caso, Revisar, Executar |
+| Conversar com a IA (um caso ou vários) | Tarefa, IPED, Pasta do caso, Assistente de IA, Revisar, Executar |
+
+- Cada etapa valida o que foi informado antes de avançar. **Processamento** lê os perfis do IPED (subpastas de `profiles`) e aceita argumentos extras. **Revisar** mostra o comando exato (`java -jar iped.jar -d ORIGEM -o DESTINO [-profile PERFIL] [extras]`); essas opções do IPED **não foram validadas aqui contra o IPED real**.
+- **Executar**: andamento, botões *Abrir no IPED* e *Conversar com a IA* e os detalhes técnicos (log recolhido). Nenhum terminal aparece; os processos rodam escondidos. O chat sobe em cinco passos (IPED → MCP → Guarda → Open WebUI → Pronto).
+- **Barra lateral**: mostra se IPED, motor de IA e Open WebUI estão prontos e o uso de CPU, GPU (via `nvidia-smi`) e memória, atualizado a cada 2 s. Tudo é lido localmente.
+- **Menu IPED → Dependências**: lista o que o IPED e a IA precisam, o que foi encontrado e o que falta, com instalação direta quando existe: Java, Visual C++, Ollama, modelo de IA, Open WebUI e módulos Python opcionais (JEP, numpy, faster-whisper, face_recognition). Com o Strata em uso, o item do modelo mostra o modelo dele e o Ollama aparece só como alternativa. Itens sem instalador automático (CoreNLP, plugin JPEG2000, MPlayer, dicionários do Tesseract, cuDNN/cuBLAS) mostram onde obter. Java e Ollama tentam o winget e, se falhar, o instalador oficial; cada passo fica em `%APPDATA%\iped-ia-mcp\instalacao.log`. **Os comandos de instalação dos módulos Python e do Java estão marcados "a validar"** e os endereços de download **não foram testados em um Windows real**.
+- **Menu IA**: Ferramentas da IA, Motores de IA, Desempenho e contexto, Dependências.
+
+## Segurança e auditoria
+
+- **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
+- **Ferramentas destrutivas desligadas por padrão**: `bookmarks_remove`, `bookmarks_rename`, `bookmarks_delete` e `bookmarks_remove_from_file`. Criar e acrescentar continuam. O servidor (`python main.py`) só as liga com `IPED_MCP_ALLOW_DESTRUCTIVE=1`; **o launcher e a janela do programa as mantêm sempre desligadas** (remover marcadores se faz no próprio IPED).
+- **Auditoria em cadeia de hash** (`audit/iped-mcp-audit.jsonl`): uma linha por chamada (ferramenta, argumentos, ok/erro, duração), **sem o conteúdo devolvido**. Confira com `python -m iped_mcp.security` ou `iped-ia-mcp.exe --modo verificar`.
+- Use sempre modelo **local**: o servidor dá acesso a dados de casos.
+
+### Vários servidores IPED (multi-endpoint)
 
 O MCP aceita **N endpoints IPED** e age como proxy/roteador transparente: para
 o agente continua parecendo um único IPED com um conjunto unificado de
@@ -45,91 +231,29 @@ IPED_URL=http://host:1234
   `bookmarks_*` recebe `source_id` obrigatório e age apenas no servidor
   correspondente. Docs de outro servidor → erro.
 
-## Tools
 
-Nomes como o agente os vê no opencode (prefixo `iped_` = nome do servidor;
-no código, as funções do domínio core não levam o prefixo).
+### Subir as Web APIs do IPED (launcher)
 
-| Tool | Descrição |
-|---|---|
-| `iped_list_sources` | Lista os sources registrados no IPED (`GET /sources/`) |
-| `iped_search` | Busca Lucene livre: contagem total + amostra de doc IDs |
-| `iped_doc_info` | Propriedades de um documento (conjunto curado, `fields` ou `all`) |
-| `iped_doc_text` | Texto extraído de um documento (truncado, paginado) |
-| `iped_doc_export` | Baixa o arquivo bruto de um documento para o disco |
-| `iped_thumb_export` | Baixa a thumbnail de um documento para o disco |
-| `iped_ufed_search` | Busca documentos por atributo `ufed:` (escape `ufed\:` tratado internamente); retorna `id`, `name` e o campo buscado (+ `ufed:EntryValue` quando `attribute` é `EntryName`) |
-| `iped_ufed_device_info` | Device Information do source: tabela nome/valor (IMEI, ICCID, IMSI, MSISDN, Serial, modelo, SO, Apple ID, operadora, etc.) |
-| `iped_ufed_list_fields` | Referência dos campos `ufed:`: indexados (buscáveis) e não indexados (retornam HTTP 500) |
-| `iped_get_document` | Retorna as `properties` completas de um documento |
-| `iped_regex_list_types` | Tipos `Regex:*` disponíveis no source (CNPJ, CPF, URL, etc.) |
-| `iped_regex_stats` | Matches e valores distintos de um tipo `Regex:*` |
-| `iped_regex_top_values` | Top valores mais frequentes de um tipo `Regex:*` |
-| `iped_regex_export_csv` | Exporta a tabela de frequência de um tipo `Regex:*` como CSV |
-| `iped_regex_value_docs` | Docs onde um valor específico de um tipo `Regex:*` aparece |
-| `iped_bookmarks_list` | Lista os nomes dos bookmarks |
-| `iped_bookmarks_docs` | Docs de um bookmark (IDs por source, paginado) |
-| `iped_bookmarks_create` | Cria um bookmark vazio |
-| `iped_bookmarks_add` | Adiciona documentos a um bookmark |
-| `iped_bookmarks_remove` | Remove documentos de um bookmark |
-| `iped_bookmarks_rename` | Renomeia um bookmark |
-| `iped_bookmarks_delete` | Exclui um bookmark (não os documentos indexados) |
-| `iped_bookmarks_save_search` | Executa uma busca Lucene e salva os resultados num bookmark |
-| `iped_bookmarks_report` | Amostra de documentos de um bookmark com propriedades-chave |
-| `iped_bookmarks_download` | Baixa todos os arquivos de um bookmark para uma pasta local |
-| `iped_bookmarks_download_info` | Exporta todas as informações textuais estruturadas de um bookmark para um arquivo JSON |
-| `iped_bookmarks_create_from_file` | Cria um bookmark a partir de um txt (1 doc ID ou MD5 por linha) |
-| `iped_bookmarks_add_from_file` | Adiciona a um bookmark os docs de um txt |
-| `iped_bookmarks_remove_from_file` | Remove de um bookmark os docs de um txt |
-| `iped_whatsapp_overview` | Triagem do WhatsApp no source: totais, período, série mensal, conversas distintas e top interlocutores |
-| `iped_whatsapp_account` | Conta do dono do WhatsApp: JID, número, nome de exibição e status |
-| `iped_whatsapp_profile_photo` | Baixa a foto de perfil cacheada de um número (dono ou interlocutor) |
-| `iped_whatsapp_conversation` | Analisa uma conversa privada: volume total, período, intensidade e divisão enviado/recebido |
-| `iped_whatsapp_conversation_window` | Analisa uma conversa privada numa janela de tempo, segmentada por tipo (texto, áudio, imagem, vídeo, PDF) |
-| `iped_whatsapp_export_conversation` | Exporta as mensagens de uma conversa privada para um JSON local (texto, transcrição de áudio, texto de PDF) |
-| `iped_whatsapp_text_search` | Busca um termo em todas as conversas privadas (corpo da mensagem, transcrição de áudio e texto de PDF) |
-| `iped_whatsapp_reference` | Referência validada de campos, padrões de name, marcadores de tipo e queries canônicas do WhatsApp |
-
-Campos `ufed:` indexados: `EntryName`, `EntryValue`, `EntryCategory`, `Source`,
-`extractionName`, `Name`, `URL`, `ChangeTime`, `decoding_confidence`, `isrelated`,
-`fs`, `MD5`, `SHA256`. Não indexados: `local_path`, `labels`.
-
-## Estrutura
-
-- `main.py` — servidor MCP (cria o FastMCP, registra as tools, roda)
-- `src/iped_mcp/client.py` — `IPEDClient` (API REST do IPED, 1 endpoint)
-- `src/iped_mcp/router.py` — `Router` (proxy multi-endpoint: sonda, registry
-  source→endpoint, roteamento, bookmarks por servidor)
-- `src/iped_mcp/core/` — tools de acesso genérico (`tool.py`)
-- `src/iped_mcp/ufed/` — tools de atributos `ufed:` (`tool.py`, `queries.py`)
-- `src/iped_mcp/regex/` — tools de atributos `Regex:*` (`tool.py`, `queries.py`, `scan.py`)
-- `src/iped_mcp/bookmarks/` — tools de bookmarks (`tool.py`, `download.py`, `idsfile.py`)
-- `src/iped_mcp/whatsapp/` — tools de WhatsApp (`tool.py`, `queries.py`, `collect.py`)
-- `tests/` — testes unitários e de integração (integração pula se o IPED estiver fora)
-
-## Setup
+O launcher (`web-api-launcher.py`) sobe uma instância da IPED Web API para cada
+source de um `multicases.json`, alocando uma porta livre a partir de `1234` e
+encerrando todos os servidores no Ctrl+C. É **recomendado no Windows** (gerencia
+os processos Java via Job Object).
 
 ```bash
-uv sync
+python web-api-launcher.py --root "C:\caminho\para\iped" --sources "C:\caminho\multicases.json"
 ```
 
-## Uso
+Sem argumentos, usa `./` como root e `./multicases.json`. Detalhes em
+`WEB-API-LAUNCHER.md`.
 
-Subir o servidor manualmente (HTTP):
 
-```bash
-uv run main.py
-```
+## Outros clientes MCP
 
-O servidor fica disponível em `http://127.0.0.1:8000/mcp`.
+O servidor MCP também serve outros clientes. Suba-o manualmente com `uv run main.py` (`http://127.0.0.1:8000/mcp`).
 
-## Testes
+**Open WebUI manual** (v0.6.31+): Admin Settings → External Tools → **+** → **MCP (Streamable HTTP)** → URL `http://127.0.0.1:8000/mcp` e o token. No modelo: contexto de 16k ou mais e raciocínio ligado. Não validado contra o Open WebUI e o IPED reais nesse caminho manual (os testes usam clientes MCP em memória).
 
-```bash
-uv run pytest
-```
-
-## Configuração no opencode
+**opencode**:
 
 Adicione ao `opencode.json` (raiz do projeto ou `~/.config/opencode/opencode.json`),
 apontando para a porta do servidor:
@@ -150,178 +274,52 @@ apontando para a porta do servidor:
 Suba o servidor com `uv run main.py` antes de usar o opencode.
 As tools acima ficarão disponíveis para o agente.
 
-## Launcher da IPED Web API
 
-O launcher (`web-api-launcher.py`) sobe uma instância da IPED Web API para cada
-source de um `multicases.json`, alocando uma porta livre a partir de `1234` e
-encerrando todos os servidores no Ctrl+C. É **recomendado no Windows** (gerencia
-os processos Java via Job Object).
+É recomendável executar o MCP no mesmo ambiente do opencode, preferencialmente WSL2 (foi testado assim).
 
-```bash
-python web-api-launcher.py --root "C:\caminho\para\iped" --sources "C:\caminho\multicases.json"
-```
+## Desenvolvimento
 
-Sem argumentos, usa `./` como root e `./multicases.json`. Detalhes em
-`WEB-API-LAUNCHER.md`.
+### Estrutura do código
 
-## Open WebUI (fork: segurança, auditoria e launcher)
+- `main.py` — servidor MCP (cria o FastMCP, registra as tools, roda)
+- `src/iped_mcp/client.py` — `IPEDClient` (API REST do IPED, 1 endpoint)
+- `src/iped_mcp/router.py` — `Router` (proxy multi-endpoint: sonda, registry
+  source→endpoint, roteamento, bookmarks por servidor)
+- `src/iped_mcp/core/` — tools de acesso genérico (`tool.py`)
+- `src/iped_mcp/ufed/` — tools de atributos `ufed:` (`tool.py`, `queries.py`)
+- `src/iped_mcp/regex/` — tools de atributos `Regex:*` (`tool.py`, `queries.py`, `scan.py`)
+- `src/iped_mcp/bookmarks/` — tools de bookmarks (`tool.py`, `download.py`, `idsfile.py`)
+- `src/iped_mcp/whatsapp/` — tools de WhatsApp (`tool.py`, `queries.py`, `collect.py`)
+- `tests/` — testes unitários e de integração (integração pula se o IPED estiver fora)
 
-Este fork acrescenta, **sem alterar as tools originais**:
 
-- **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
-- **Tools destrutivas desligadas por padrão**: `bookmarks_remove`, `bookmarks_rename`, `bookmarks_delete` e
-  `bookmarks_remove_from_file`. Criar e acrescentar continuam. O servidor (`python main.py`) só as liga com `IPED_MCP_ALLOW_DESTRUCTIVE=1`; **o launcher e a janela do programa as mantêm sempre desligadas** (remover marcadores se faz no próprio IPED).
-- **Auditoria em cadeia de hash** (`audit/iped-mcp-audit.jsonl`): uma linha por chamada (tool, argumentos,
-  ok/erro, duração), sem o conteúdo devolvido. Confira com `python -m iped_mcp.security`.
-- **Instruções do modelo** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): um texto curto
-  e genérico. Para usar as suas, salve-as como `prompt.md` em `%APPDATA%\iped-ia-mcp`; esse arquivo tem prioridade e fica só no seu computador.
-- **Launcher / executável** `iped-ia-mcp.exe`: sobe as Web APIs do IPED (só em 127.0.0.1), o MCP com token e o
-  Open WebUI. Sem argumentos abre a janela, onde cada usuário informa as suas pastas (nada vem preenchido). O botão
-  **Chat com IA** procura o Open WebUI e, se faltar, oferece instalar um ambiente próprio em `%APPDATA%\iped-ia-mcp\openwebui` (precisa de Python 3.11 e
-  internet); depois, **Chat com IA** sobe tudo e o Open WebUI usa o Ollama em `http://127.0.0.1:11434`.
-
-**Janela v1.0 (duplo clique no `.exe`, sem argumentos).** Assistente em etapas, tema escuro e menus suspensos. A primeira
-etapa pergunta a **tarefa** e o assistente mostra só as etapas que ela precisa:
-
-| Tarefa | Etapas |
-|---|---|
-| Indexar um novo caso | Tarefa, IPED, Evidências, Pasta do caso, Processamento, Assistente de IA, Revisar, Executar (8) |
-| Abrir um caso já indexado | Tarefa, Pasta do caso, Revisar, Executar |
-| Conversar com a IA (um caso ou vários) | Tarefa, IPED, Pasta do caso, Assistente de IA, Revisar, Executar |
-
-Cada etapa valida o que foi informado antes de avançar (mensagem logo abaixo do campo) e o que já foi feito pode ser revisitado
-pela barra lateral. **Processamento** lê os perfis da instalação do IPED (subpastas de `profiles`) num menu suspenso e aceita
-argumentos extras em "Opções avançadas". **Revisar** mostra o comando exato (`java -jar iped.jar -d ORIGEM -o DESTINO
-[-profile PERFIL] [extras]`); essas opções do IPED **não foram validadas aqui contra o IPED real**. Em **Executar** ficam o
-andamento, os botões *Abrir no IPED* e *Conversar com a IA* e os detalhes técnicos (log). Menus: **Caso** (trocar de tarefa),
-**IA** (Ferramentas da IA, Hardware e modelo, Dependências) e **Ajuda**. Nada pessoal é preenchido nem gravado: cada pessoa
-informa as suas pastas a cada uso. Com argumentos (`--root`, `--cases-dir`…) o programa usa o modo de console.
-
-No rodapé da barra lateral, **Ambiente** mostra se o IPED, o Ollama e o Open WebUI estão prontos e, em mini roscas, o uso de
-**CPU**, **GPU** e **memória** (atualizado a cada 2 s; verde abaixo de 70 %, âmbar até 90 %, vermelho acima). A GPU vem do
-`nvidia-smi`; sem placa NVIDIA ela aparece como "—". Tudo é lido localmente.
-
-**Sem janela preta (v1.1.0).** O executável é de janela: nada de terminal aparece e todos os processos (Web APIs do IPED, MCP,
-Open WebUI, instaladores) rodam escondidos. A abertura mostra uma barra de etapas; na etapa **Executar** o chat sobe em cinco
-passos (IPED → MCP → Guarda → Open WebUI → Pronto) e os detalhes técnicos ficam recolhidos ("Mostrar detalhes técnicos").
-Com o chat no ar, uma barra mostra o **uso do contexto** (tokens usados / janela, em verde, âmbar ou vermelho) e a velocidade
-(tok/s), lidos de um arquivo só com números gravado pela guarda; acima de 80 % aparece o aviso para começar uma nova conversa.
-
-**Menu IPED → Dependências.** Lista o que o IPED e a IA precisam, o que foi encontrado e o que falta, com instalação direta
-quando existe: Java (winget), Visual C++ (winget), Ollama (winget), modelo de IA (baixado pelo Ollama, com barra de progresso;
-o tamanho sugerido segue a memória da placa), Open WebUI (ambiente próprio; baixa o Python 3.11 sozinho se preciso) e os módulos
-Python opcionais (JEP, numpy, faster-whisper, face_recognition). O servidor MCP já vem embutido no programa. Itens sem instalador
-automático (CoreNLP, plugin JPEG2000, MPlayer, dicionários do Tesseract, cuDNN/cuBLAS, módulos de idade) mostram onde obter.
-Baixar instaladores precisa de internet; o processamento dos casos e da IA continua local. **Os comandos de instalação dos
-módulos Python e do Java estão marcados "a validar": vêm da documentação pública e não foram conferidos contra o seu IPED.**
-O programa mostra cada comando no log antes de rodar.
-
-**Instalação com plano B.** Ollama, Java do IPED (JRE 17 em `<IPED>\jre`) e Visual C++ tentam primeiro o winget e, se ele falhar,
-baixam o instalador oficial; o resultado só conta como certo depois de conferir de novo a dependência. Cada passo fica em
-`%APPDATA%\iped-ia-mcp\instalacao.log`. O modelo só é baixado depois que o Ollama está respondendo. Os endereços de download
-**não foram testados em um Windows real**.
-
-**Motor de IA: Strata primeiro, Ollama como alternativa (v1.4.0).** Ao iniciar o chat, o programa procura o
-[Strata](https://github.com/Niko1221/Strata) em `http://127.0.0.1:8080` (terminal, `strata launch`) e `http://127.0.0.1:47831` (aplicativo de janela), `/v1/models`, 3 s cada. A etapa **IA** tem o campo **Motor de IA**:
-- **Automático** (padrão): usa o Strata se ele responder com pelo menos um modelo; senão usa o Ollama, como antes.
-- **Somente Strata**: se ele não responder, o chat não inicia e a mensagem explica o que abrir.
-- **Somente Ollama**: ignora o Strata, mesmo aberto.
-Com o Strata, o Open WebUI recebe uma conexão compatível com OpenAI (pela guarda de contexto, que também trata `/v1/chat/completions`) e mantém a do Ollama;
-o "Analista IPED" usa o modelo do Strata, sem os parâmetros que só o Ollama entende (`num_ctx`, `keep_alive`). A janela de contexto vem do que o Strata informar; sem isso vale 131072 (128k).
-O Strata **não** é instalado pelo programa (a etapa IA mostra se foi encontrado). Tudo continua só em `127.0.0.1`. A escolha fica em `%APPDATA%\iped-ia-mcp\config.json` (`motor_ia`) ou em `--motor auto|strata|ollama`.
-**Não validado ainda** com o Strata real: se ele executa as ferramentas do MCP (tool calling) e qual é a janela de contexto de cada modelo. Trocar de motor no meio da conversa não é automático: os modelos dos dois aparecem no seletor do Open WebUI.
-
-**Fonte de IA no Ollama (v1.3.0).** A IA roda no Ollama, neste computador. Se ele não estiver instalado, o programa tenta instalar sozinho (winget; se não der, baixa o instalador oficial e roda em modo silencioso).
-Se a instalação automática falhar, abre-se um **passo a passo manual** (baixar o `OllamaSetup.exe` em https://ollama.com/download/windows, instalar, abrir o Ollama e clicar em "Verificar de novo"), com botão para abrir a página.
-Na etapa **Assistente de IA** há quatro **modelos prontos** (Leve `qwen3:4b`, Equilibrado `qwen3:8b`, Potente `qwen3:14b`, Máximo `qwen3:30b`; tamanhos aproximados de 2,5 a 19 GB). O botão **Baixar e usar** instala o Ollama se faltar,
-baixa o modelo (com tentativas e andamento) e já o seleciona; a Dependências sugere o mais adequado à memória da sua placa. Se o download falhar, aparece o roteiro com o comando `ollama pull <modelo>`.
-O LM Studio deixou de ser usado. A instalação automática e esses endereços **não foram testados em um Windows real**.
-
-**Menu IA → Desempenho e contexto.** Mostra a memória da máquina, estima o que cabe e recomenda modelo e janela. "Aplicar ajustes no
-Ollama" grava variáveis do usuário (cache de contexto q8_0, atenção flash, um modelo por vez) e reinicia o Ollama.
-
-**Open WebUI já configurado.** O modelo "Analista IPED" é criado com temperatura 0,5, top P 0,6, janela de **131072 tokens** e
-`keep_alive` de 30 min; títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. Com 8 GB de VRAM,
-a parte do cache que não cabe na placa vai para a RAM: perguntas curtas seguem rápidas, mas encher a janela deixa a leitura inicial
-lenta. Acima do contexto nativo do modelo (cerca de 32 mil tokens nos Qwen3) a qualidade pode cair.
-
-**Instruções do modelo.** O texto padrão inclui um bloco de "cobertura e conclusão": relata só o que foi executado, separa busca
-sem resultado de busca com falha, tenta outros grupos de conceitos antes de descartar uma hipótese e avalia em dois eixos
-independentes (cobertura do exame e sustentação no material examinado). Para usar o seu texto, use o `prompt.md` local.
-
-**Voltar à versão anterior.** A janela da 0.6.x continua na release `v0.6.0` e na branch `estavel-v0.6`.
+### Setup
 
 ```bash
-# executável (baixe em Releases; gerado pelo workflow "Release (executável Windows)")
-iped-ia-mcp.exe
-iped-ia-mcp.exe --root "C:\CIAF\IPED431\iped-4.3.1" --cases-dir "D:\casos"
-iped-ia-mcp.exe --modo verificar          # confere a cadeia de hash da auditoria
-# a partir do código
-python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases.json
+uv sync
 ```
 
-Executável gerado no GitHub Actions (PyInstaller) para Windows (`.exe`); **não é assinado**: confira o `.sha256` da release.
-O IPED (Java) **não** vai dentro dele; aponte a pasta do IPED. O Open WebUI também não: `pip install open-webui`
-(Python 3.11) ou Docker.
+### Uso
 
-No Open WebUI (v0.6.31+): Admin Settings → External Tools → **+** → **MCP (Streamable HTTP)** → URL
-`http://127.0.0.1:8000/mcp` e o token mostrado pelo launcher. No modelo: contexto de 16k ou mais e raciocínio
-ligado. Use modelo **local** (Ollama): o servidor dá acesso a dados de casos. **Não validado ainda** contra o
-Open WebUI e o IPED reais (os testes usam clientes MCP em memória).
+Subir o servidor manualmente (HTTP):
 
-## Ambiente
+```bash
+uv run main.py
+```
 
-É recomendável executar o MCP **no mesmo ambiente do harness** (opencode),
-preferencialmente WSL2 — foi testado com o opencode no mesmo ambiente WSL2.
+O servidor fica disponível em `http://127.0.0.1:8000/mcp`.
 
-### Open WebUI configurado automaticamente
+### Testes
 
-O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (dados em `%APPDATA%\iped-ia-mcp\openwebui\data-local`),
-cadastra sozinho o servidor MCP do IPED (URL e token da execução), cria o modelo **Analista IPED** (sobre o modelo do
-Ollama escolhido na janela, com as instruções do modelo e as ferramentas do IPED já ligadas) e abre o navegador. Validado
-contra o Open WebUI 0.13; versões muito diferentes podem exigir cadastro manual (o programa avisa).
+```bash
+uv run pytest
+```
 
-O Open WebUI do programa usa a porta **3737** (e não a 3000): outro endereço evita que o navegador reaproveite páginas,
-sessões ou *service workers* de outros programas que já usaram `localhost:3000` (causa comum da tela
-"Backend Open WebUI necessário").
 
-**Contexto do modelo e ferramentas.** O "Analista IPED" é criado com `num_ctx` 16384 e as ferramentas internas do
-Open WebUI desligadas. Cada ferramenta do IPED ocupa contexto (as 33 somam ~9 mil tokens): o menu **IA > Ferramentas da IA…**
-da janela abre a lista com todas, agrupadas (Geral, Regex, UFED, WhatsApp, Marcadores), mostra o total de tokens e deixa
-ligar/desligar cada uma; o padrão são as 12 essenciais (busca, leitura, WhatsApp, listar/criar/acrescentar marcador; Regex e UFED ficam
-desligadas e se ligam no painel). A escolha vale no próximo chat. Pela linha de comando: `--ferramentas busca,doc_info,...`.
-Com as 33 ferramentas e contexto de 8k o Ollama cortava a pergunta e o modelo Qwen falhava com
-"No user query found in messages". O servidor MCP em si continua expondo todas as ferramentas a outros clientes.
+Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_theme.py` é pulado sem ele).
 
-**GPU de 8 GB.** Modelos acima de ~9B parâmetros (ex.: 27B) não cabem na GPU e rodam em parte na CPU, muito lentos; prefira
-modelos de 4B a 8B (ex.: `qwen3:8b`) e deixe só as ferramentas de que precisa. A janela avisa quando o modelo escolhido é grande.
+## Origem e histórico do fork
 
-**Hardware e modelo recomendado.** Ao abrir, a janela detecta a GPU (via `nvidia-smi`; em AMD/Intel só o nome, a memória
-não é confiável) e a RAM e escreve uma linha com o modelo recomendado. O menu **IA > Hardware e modelo…** lê os modelos baixados no
-Ollama, estima quais cabem inteiros na VRAM (tamanho do modelo + cache de contexto + folga) e mostra, depois que o modelo
-carrega, a medida real do Ollama (`% na GPU`). **Usar \<modelo\>** escolhe o modelo e o contexto (16384 ou 12288) para o
-próximo Chat com IA. As contas são estimativas; para 8 GB de VRAM costuma servir um modelo de 4B a 8B com
-`OLLAMA_FLASH_ATTENTION=1` e `OLLAMA_KV_CACHE_TYPE=q8_0` no Ollama. Nada sai da máquina (só `127.0.0.1`).
-
-**Busca de vários termos (`topic_search`).** A busca livre do IPED casa a palavra **exata** (`comprar` não casa `comprou`), e modelos pequenos tendem a tentar uma frase literal, receber zero e concluir que não há
-nada. `topic_search` roda cada termo **que o próprio modelo escolheu** como consulta separada (palavras longas ganham
-radical automático), informando a contagem por termo e a união. Não há lista de temas nem de sinônimos embutida: quem decide
-o que procurar é o modelo.
-
-**Guarda de contexto (v0.6.0).** Entre o Open WebUI e o Ollama o programa sobe um pequeno intermediário local
-(`127.0.0.1:11435`, só biblioteca padrão). Toda chamada de chat passa por ele: se a conversa (prompt + ferramentas +
-resultados) ultrapassa a janela do modelo, ele **encurta os resultados de ferramentas mais antigos** (depois descarta turnos
-antigos) mantendo sempre o prompt e a pergunta; sem isso o Ollama corta o começo e o Qwen falha com "No user query found
-in messages". Cada chamada vira uma linha no console, por exemplo `[contexto] chat #7 (qwen3:8b): ~13200 de 14400 tokens
-úteis (janela 16384): cabe.` ou `...: passou. Ajuste: 5 resultado(s) encurtado(s)...`; erros do Ollama (como o 500) também
-aparecem ali, com o texto original. O Open WebUI é reconfigurado a cada execução para usar a guarda; se o Ollama estiver
-em outra máquina, `--ollama-url` continua valendo (a guarda repassa para ele).
-
-**Autocorreção (v1.0.2).** A conta de tokens da guarda é uma estimativa e pode subestimar (português, JSON, caminhos). Por isso
-ela confere com o Ollama: se vier "No user query found", **refaz a chamada com mais margem** (até 3 vezes; o erro ocorre antes
-de gerar, então é rápido) e lembra o fator para as próximas; quando o Ollama informa quantos tokens leu, a guarda compara com a
-estimativa e só aperta o limite, nunca afrouxa. No console: `Ollama leu 14200 tokens (estimei ~9800; relação 1.45)`.
-
-**Resultados que já se explicam.** `search` devolve, para os primeiros resultados (`preview`, padrão 8), o nome, o caminho,
-a data e o **trecho onde o termo aparece**, buscados no próprio servidor. O modelo julga a relevância sem uma chamada
-`doc_info` por item e sem ler o documento inteiro.
+- **Original**: [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio: o servidor MCP, as ~37 ferramentas sobre a Web API do IPED, o roteamento multi-endpoint e o `web-api-launcher.py`. **As ferramentas originais não foram alteradas.**
+- **Acrescentado neste fork** (para usar com o Open WebUI e distribuir como programa): token e escuta local, auditoria em cadeia de hash, remoção de marcadores sob controle, prompt do analista, `topic_search`, resultados com trecho, guarda de contexto, janela em assistente, executável `iped-ia-mcp` para Windows e o suporte ao Strata.
+- **Versões**: a janela da 0.6.x continua na release `v0.6.0` e na branch `estavel-v0.6`. Em 1.0 veio o assistente em etapas; em 1.1 o programa passou a rodar sem janela de terminal; em 1.3 o motor ficou só no Ollama com instalação automática; em **1.4** o **Strata** virou o motor prioritário, com o Ollama como alternativa. Cada versão tem notas na aba Releases.
