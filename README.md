@@ -87,7 +87,7 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### O modelo "Analista IPED"
 
-- Parâmetros já configurados para análise forense: **temperatura 0,3, top P 0,8, top K 20** (sem penalidade de repetição, que atrapalha copiar números, nomes e hashes exatos; veja a [simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- Parâmetros já configurados para análise forense: **temperatura 0,6, top P 0,95, top K 20** (perfil recomendado pelo Qwen3; temperatura baixa demais não melhora o acerto em estudos e aumenta o risco de repetição em loop; veja as [referências e a simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
 - **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
 
 ### Ferramentas que o modelo enxerga

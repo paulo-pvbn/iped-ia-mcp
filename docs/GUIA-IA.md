@@ -125,16 +125,23 @@ Em ambos, o programa corta os resultados de busca mais antigos antes de estourar
 
 ## Parâmetros do modelo: temperatura, top K e top P
 
-O "Analista IPED" já vem com os parâmetros ajustados para análise de evidências. Você **não precisa mexer** neles:
+O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mexer** neles:
 
 | Parâmetro | Valor | Para que serve |
 |---|---|---|
-| **Temperatura** | 0,3 | Quanto o modelo "arrisca". Baixa = respostas estáveis e fiéis ao que a ferramenta devolveu. 0 seria sempre a mesma escolha e pode entrar em repetição, por isso não usamos 0 |
+| **Temperatura** | 0,6 | Quanto o modelo "arrisca" ao escolher cada palavra. Baixa = escolhas mais previsíveis; alta = mais variadas |
 | **Top K** | 20 | Só os 20 candidatos mais prováveis de cada palavra podem ser escolhidos |
-| **Top P** | 0,8 | Entre eles, só os que somam 80% da probabilidade |
-| Penalidade de repetição | desligada | Ela atrapalha copiar números, nomes e hashes exatos |
+| **Top P** | 0,95 | Entre eles, só os que somam 95% da probabilidade |
+| Penalidade de repetição | desligada | Não usamos por padrão |
 
-O Strata aceita `temperature`, `top_p` e `top_k` em cada pedido (segundo a documentação dele, que também diz que o top K guarda no máximo 64 candidatos). No Ollama, o Open WebUI repassa os mesmos valores.
+### Por que 0,6 e não um valor baixo (0,1 a 0,3)
+
+A dúvida é natural: pesquisa forense pede exatidão, então "quanto mais frio, melhor"? **As pesquisas não sustentam isso**, e foi por isso que o valor mudou de 0,3 (v1.4.2) para 0,6:
+
+- **A temperatura entre 0 e 1 quase não muda o acerto.** [Renze e Guven (2024)](https://arxiv.org/pdf/2402.05201v1) testaram GPT-3.5, GPT-4 e Llama 2 em 10 conjuntos de questões, de 0,0 a 1,0 em passos de 0,1, e **não acharam efeito estatisticamente significativo** (p entre 0,406 e 1,000). O desempenho só desabou acima de 1,2 (no GPT-3.5). Limites: questões de múltipla escolha, poucos modelos, prompts de uma interação só.
+- **Temperatura 0 aumenta o risco de loop.** Um estudo com 35 modelos abertos em perguntas sobre documentos longos (32K a 200K de contexto), [arXiv 2603.08274](https://arxiv.org/pdf/2603.08274v1), achou que temperatura 0 foi a melhor em acerto em 60% dos casos, **mas com diferença mediana de só ≈ 2 pontos**, e **gerou mais loops infinitos: até 48 vezes mais que a temperatura 1,0** (num modelo de 8B a 128K, 14% dos casos com 0,0 contra 2% com 1,0). O autor sugere **0,4 ou 0,7** como equilíbrio. Limites: só inglês, só modelos abertos, não testou 0,1 e 0,2, e não foi replicado de forma independente.
+- **O fabricante recomenda 0,6.** A página do Qwen3 recomenda, no modo com raciocínio, temperatura 0,6, top P 0,95 e top K 20, e diz: *"DO NOT use greedy decoding, as it can lead to performance degradation and endless repetitions"* (decodificação gulosa = sempre o mais provável, o equivalente a temperatura 0). **Esses valores são do Qwen3**; para o Qwen4 e outros modelos, confira a página de cada um. A mesma página também recomenda, para modelos quantizados, `presence_penalty` 1,5 contra repetição; **não ligamos isso** porque não testamos o efeito sobre a cópia de números, nomes e hashes exatos.
+- **Fidelidade vem de outras coisas.** O que mantém a resposta fiel ao material é o prompt do analista (relatar só o que foi executado) e o fato de os dados virem das ferramentas do IPED, não de temperatura baixa. Um modelo "engessado" também tende a repetir a mesma busca em vez de tentar outros termos, o que prejudica uma investigação.
 
 ### Simulação do efeito (não é medição)
 
@@ -143,13 +150,14 @@ O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilust
 | Configuração | Candidatos que ainda podem ser escolhidos | Duas execuções fazem a mesma escolha | Sai algum candidato improvável em 100 escolhas |
 |---|---|---|---|
 | Criativo (temp 1,0, top P 1,0, sem top K) | 32 | 5,8% | 100% |
-| Anterior do programa (temp 0,5, top P 0,6) | 3 | 42,3% | 0,0% |
-| **Atual** (temp 0,3, top P 0,8, top K 20) | 2 | 60,7% | 0,0% |
+| **Atual** (temp 0,6, top P 0,95, top K 20) | 20 | 15,9% | 100% |
+| v1.4.2 (temp 0,3, top P 0,8, top K 20) | 2 | 60,7% | 0,0% |
+| v1.4.1 e antes (temp 0,5, top P 0,6) | 3 | 42,3% | 0,0% |
 | Rígido (temp 0,1, top P 0,5, top K 10) | 1 | 100% | 0,0% |
 
-*Improvável* = candidato com menos de 5% no modelo puro; é a fonte típica de erros e de "viagens" na resposta.
+*Improvável* = candidato com menos de 5% no modelo puro.
 
-**Como ler:** soltar os parâmetros (linha "Criativo") quase garante que algum candidato improvável apareça numa resposta longa. As três últimas linhas eliminam isso; a "Atual" deixa a resposta mais estável que a anterior, mas ainda deixa o modelo escolher entre alternativas ao decidir o que buscar. A linha "Rígido" é sempre igual e pode travar em repetição. **Isto mostra o sentido do efeito, não prevê a sua máquina**: o valor 0,3 não foi comparado com outros em testes reais com o seu modelo.
+**Como ler, com honestidade:** nesta simulação, valores baixos eliminam os candidatos improváveis e deixam as respostas mais repetíveis; valores altos deixam sair alternativas. **A simulação usa uma distribuição muito mais "aberta" do que a de um modelo real, que na maioria das palavras tem um candidato quase certo; por isso ela exagera o efeito, e não modela o risco de loop**, que é o que pesa contra valores muito baixos. Ela serve para ver o sentido do efeito, não para escolher o valor. A escolha de 0,6 vem das pesquisas acima e do fabricante, e **ainda não foi comparada com outros valores em testes reais com o seu modelo**. Se as respostas ficarem soltas demais ou repetitivas, a faixa razoável é de 0,4 a 0,7.
 
 ## 7. Se algo der errado
 
@@ -168,6 +176,6 @@ Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia c
 ## 9. O que ainda não foi validado
 
 - O Strata só foi testado com o modelo e o computador citados na seção 3. A afirmação de que ele roda em placas de 4 e 6 GB vem da página do próprio Strata; não a reproduzimos, e também não comparamos a velocidade dele com a do Ollama.
-- Os parâmetros de amostragem (temperatura 0,3, top P 0,8, top K 20) vêm de critério técnico e de uma simulação ilustrativa; ainda não foram comparados com outros valores em testes reais.
+- Os parâmetros de amostragem (temperatura 0,6, top P 0,95, top K 20) seguem a recomendação do Qwen3 e estudos publicados; ainda não foram comparados com outros valores em testes reais com o seu modelo.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.

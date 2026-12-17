@@ -208,7 +208,7 @@ def test_provision_open_webui_against_fake_server():
     assert model["base_model_id"] == "qwen:7b" and model["meta"]["toolIds"] == ["server:mcp:iped"]
     assert model["params"]["system"] == "PROMPT" and model["params"]["function_calling"] == "native"
     assert model["params"]["num_ctx"] >= 16384
-    assert model["params"]["temperature"] == 0.3 and model["params"]["top_p"] == 0.8 and model["params"]["top_k"] == 20 and model["params"]["keep_alive"] == "30m"
+    assert model["params"]["temperature"] == 0.6 and model["params"]["top_p"] == 0.95 and model["params"]["top_k"] == 20 and model["params"]["keep_alive"] == "30m"
     assert model["meta"]["capabilities"]["builtin_tools"] is False
     flt = conn["config"]["function_name_filter_list"].split(",")
     assert "list_sources" in flt and "!bookmarks_save_search" in flt
