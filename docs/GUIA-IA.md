@@ -2,8 +2,11 @@
 
 Este guia é para quem **não é da área de informática**. Em poucas páginas você escolhe o motor de IA, o modelo e confere se o seu computador aguenta. Tudo roda **neste computador**: nenhum caso, pergunta ou resposta sai dele.
 
+*Fase de testes: cada placa de vídeo se comporta de um jeito (contexto, memória, eficiência da GPU), então ajustes de parâmetros podem ser necessários na sua. Veja "Se o Strata estiver lento" e "Parâmetros do modelo".*
+
 ## 1. O que é cada coisa
 
+- **IPED**: o programa que processa e indexa o caso ([código](https://github.com/sepinf-inc/IPED) e [manual](https://github.com/sepinf-inc/IPED/wiki)). Este projeto só conversa com o que o IPED já indexou; transcrição de áudio, reconhecimento facial, categorias e marcadores são recursos do próprio IPED (veja a seção "O IPED e seus recursos" do README).
 - **Motor de IA**: o programa que "roda" o modelo. Aqui há dois: **Strata** (prioritário) e **Ollama** (alternativa).
 - **Modelo**: o "cérebro" que responde. Modelos maiores raciocinam melhor, mas pedem mais memória e demoram mais.
 - **Contexto (em tokens)**: o tamanho da "memória de curto prazo" da conversa. Um token é um pedaço de palavra; 1.000 tokens são cerca de 700 palavras. Pergunta, instruções, resultados das buscas no IPED e resposta ocupam esse espaço. **Se o contexto for pequeno, a IA esquece o começo da conversa** ou o motor recusa o pedido.
@@ -35,6 +38,8 @@ O programa também tem a janela **IA → Motores de IA (Strata e Ollama)**, com 
 Você precisa de **um** dos dois; se quiser os dois, instale ambos. Precisa de internet só para baixar.
 
 ### Strata (recomendado)
+
+Site e instalador: [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata). O chat é o [Open WebUI](https://github.com/open-webui/open-webui), que o programa configura sozinho.
 
 1. Abra [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata) e baixe o instalador do Windows (link "Download Strata for Windows, Linux or Mac"; o arquivo se chama `Strata-<versão>-windows-x64-setup.exe`).
 2. Dê dois cliques no instalador. Na primeira vez que o Strata abre, ele **baixa o motor para a sua placa de vídeo** (leva alguns minutos).
@@ -72,7 +77,7 @@ Se o Windows ou o antivírus bloquear o Strata (o programa não é assinado digi
 - **Uso do computador**: "Deixar espaço para o meu trabalho" mantém o computador utilizável. "Desempenho máximo" é mais rápido, mas o resto do computador pode ficar lento.
 - **Ler imagens**: deixa o modelo ler imagens, se a versão tiver essa capacidade. Para o IPED com ferramentas de texto, não precisa mexer.
 
-**Modelo recomendado (Strata):** `Qwen4-35B-A3B`, versão **Compact**. Foi o modelo testado com este programa: executou as ferramentas do IPED pelo chat, com contexto de 128K, num computador com placa de 16 GB de VRAM e 64 GB de RAM. **Se o seu computador tiver menos memória que isso, use o Ollama ou uma versão menor.** Não testamos outras máquinas.
+**Modelo recomendado (Strata):** `Qwen4-35B-A3B`, versão **Compact**. Foi o modelo testado com este programa: executou as ferramentas do IPED pelo chat, com contexto de 128K, num computador com placa de 16 GB de VRAM e 64 GB de RAM. **Se o seu computador tiver menos memória que isso, escolha uma versão menor no próprio Strata** (a tela dele mostra quanto cada uma pede); o Ollama fica para quando a placa não é aceita pelo Strata. Não testamos outras máquinas.
 
 > Dica: se o Strata carregou o modelo mas este programa não o achou, abra a janela **Motores de IA** e clique em **Verificar de novo**. O programa procura o Strata em `http://127.0.0.1:8080` (terminal) e `http://127.0.0.1:47831` (aplicativo de janela).
 
@@ -123,7 +128,7 @@ Dicas: com pouca memória, **menos ferramentas ligadas** e **contexto menor** de
 
 Em ambos, o programa corta os resultados de busca mais antigos antes de estourar o contexto, para não perder a sua pergunta nem as instruções.
 
-## Parâmetros do modelo: temperatura, top K e top P
+## 7. Parâmetros do modelo: temperatura, top K e top P
 
 O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mexer** neles:
 
@@ -133,6 +138,24 @@ O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mex
 | **Top K** | 20 | Só os 20 candidatos mais prováveis de cada palavra podem ser escolhidos |
 | **Top P** | 0,95 | Entre eles, só os que somam 95% da probabilidade |
 | Penalidade de repetição | desligada | Não usamos por padrão |
+
+### Onde mudar a temperatura, o top P, o top K e os outros
+
+Os valores ficam no Open WebUI (o chat), não no Strata nem no Ollama: o chat envia os valores em cada pedido ao motor, e o Strata os respeita (a página dele lista temperatura, top P, top K, mín. P, semente e penalidades). Há três lugares, do mais permanente ao mais pontual. Os nomes dos menus abaixo seguem a [documentação do Open WebUI](https://docs.openwebui.com/features/chat-conversations/chat-features/chat-params); versões diferentes podem trocar de lugar ou de nome.
+
+1. **No modelo "Analista IPED" (vale para todos os chats que usam esse modelo).**
+   1. No Open WebUI, abra **Workspace → Models** (Espaço de trabalho → Modelos).
+   2. Clique no modelo **Analista IPED** (ou nos três pontinhos → **Edit**).
+   3. Clique na linha **Advanced Params** (ela mostra quantos parâmetros foram alterados).
+   4. Mude **Temperature**, **Top P**, **Top K** e o que mais precisar. Para um parâmetro que não aparece na lista, use **Add Custom Parameter** (por exemplo, `presence_penalty`, ou `reasoning_effort` com o valor `low`, se o seu motor aceitar; não testamos).
+   5. Clique em **Save & Update**.
+   Observação: **reabrir o programa recria esse modelo com os valores padrão (0,6, 0,95 e 20)**; se quiser manter os seus, use o lugar 2 ou 3.
+2. **Na sua conta (vale para todos os seus chats).** Clique no seu nome → **Settings** → **General** → **Advanced Parameters**. O valor da conta vence o do modelo.
+3. **Só neste chat.** No chat, clique no ícone de controles ao lado do campo de mensagem (**Controls** / controles do chat), expanda **Advanced Params** e ajuste. Vale só para essa conversa e vence os outros dois. Esse menu pode exigir permissão de administrador; o programa abre o Open WebUI sem login, no seu computador.
+
+A ordem de prioridade, da maior para a menor, é: controles do próprio modelo, valor do chat, valor da conta, valor do modelo no Workspace.
+
+**Como testar uma mudança:** altere um parâmetro por vez, repita a mesma pergunta num caso de treino e compare as respostas. Se a IA ficar repetitiva, suba um pouco a temperatura (0,6 → 0,7); se ficar dispersa ou inventar, baixe (0,6 → 0,5). A seção a seguir explica as razões. Em placas diferentes o resultado muda, e contar o que funcionou ajuda o projeto (seção 11).
 
 ### Por que 0,6 e não um valor baixo (0,1 a 0,3)
 
@@ -159,28 +182,84 @@ O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilust
 
 **Como ler, com honestidade:** nesta simulação, valores baixos eliminam os candidatos improváveis e deixam as respostas mais repetíveis; valores altos deixam sair alternativas. **A simulação usa uma distribuição muito mais "aberta" do que a de um modelo real, que na maioria das palavras tem um candidato quase certo; por isso ela exagera o efeito, e não modela o risco de loop**, que é o que pesa contra valores muito baixos. Ela serve para ver o sentido do efeito, não para escolher o valor. A escolha de 0,6 vem das pesquisas acima e do fabricante, e **ainda não foi comparada com outros valores em testes reais com o seu modelo**. Se as respostas ficarem soltas demais ou repetitivas, a faixa razoável é de 0,4 a 0,7.
 
-## 7. Se algo der errado
+## 8. Se algo der errado
 
 | Sintoma | O que fazer |
 |---|---|
 | "Somente Strata" e o chat não abre | Abra o Strata, carregue um modelo e clique em **Verificar de novo** |
 | O programa usa o Ollama, mas eu queria o Strata | Confirme que o modelo está **carregado** no Strata (não só baixado). Depois escolha **Somente Strata** |
 | A IA para no meio da investigação | O contexto pode estar pequeno. No Strata, escolha 128K; no Ollama, use um modelo menor ou o botão **Aplicar ajustes** |
-| Resposta lenta | Modelo grande demais para a memória. Use uma versão menor (Strata) ou o modelo **Equilibrado**/**Leve** (Ollama) |
+| Resposta lenta | Veja [Se o Strata estiver lento](#se-o-strata-estiver-lento). Se for falta de memória, use uma versão menor (Strata) ou o modelo **Equilibrado**/**Leve** (Ollama) |
 | O Windows ou o antivírus bloqueia o Strata | Libere o programa. Se continuar, rode `strata doctor --live` e veja a mensagem |
 
-## 8. Privacidade
+### Se o Strata estiver lento
+
+Antes de mudar o modelo, confira o que costuma roubar a memória da placa. São **hipóteses de causa**, da mais provável para a menos; não medimos o efeito de cada uma na nossa máquina (o único número medido é ≈ 24,5 tok/s, no Qwen4-35B-A3B Compact, placa de 16 GB e 64 GB de RAM), e a velocidade varia muito de placa para placa.
+
+1. **Feche o Ollama** (ícone da bandeja, "Quit") e programas pesados. Um modelo carregado no Ollama segura memória da placa por minutos. No terminal, `nvidia-smi` mostra quem está usando a placa: só o Strata deveria ocupar gigabytes.
+2. **Impeça o Windows de "emprestar" a RAM como se fosse memória de vídeo** (fica lento sem dar erro). No Painel de Controle da NVIDIA: Gerenciar configurações 3D → Configurações de programa → `strata.exe` → **CUDA - Sysmem Fallback Policy: Prefer No Sysmem Fallback**. Se o log de início do Strata mostrar `LOW` na linha de memória livre da placa, é esse o caso.
+3. **Deixe a previsão (Drafting/MTP) ligada** e o cache de experts em automático (o padrão).
+4. **Guarde os modelos em SSD**, não em HD, e ligue o XMP/EXPO da memória RAM na BIOS.
+5. Se a placa-mãe tiver vídeo integrado, ligue o monitor nela para liberar memória da placa.
+
+Em placas diferentes o equilíbrio entre **tamanho do contexto, versão do modelo e velocidade** muda: o programa está em fase de testes e pode ser preciso ajustar esses parâmetros para a sua placa. Conte o resultado em uma issue (seção 11).
+
+### Perguntas frequentes
+
+Respostas curtas, com o ajuste principal de cada caso. **[testado]** = aconteceu nos nossos testes e o programa já trata ou corrigiu. **[estimativa]** = vem da recomendação do fabricante do modelo e de estudos publicados, e ainda não foi confirmado nos nossos testes. Mude **um ajuste por vez** (onde: seção 7, "Onde mudar a temperatura...").
+
+**1. A IA entra em loop (repete a mesma frase ou a mesma busca).** [estimativa]
+Causas conhecidas e o que fazer, nesta ordem:
+- *Temperatura baixa demais* (perto de 0 a 0,3): é a causa mais citada. Use 0,6 (o padrão) ou suba até 0,7.
+- *Contexto cheio ou perto do limite:* comece uma **nova conversa** e confira a janela (128K no Strata). Conversas muito longas pioram o loop.
+- *Contexto pequeno demais:* a IA esquece o que já fez e repete. Aumente o contexto no Strata (64K no mínimo, 128K se couber).
+- *Repetição de busca:* peça "use outro conjunto de termos" ou "resuma o que já encontrou e siga adiante".
+- Só se continuar: adicione uma penalidade de repetição leve (parâmetro `presence_penalty`, com o menu "Add Custom Parameter"). Não testamos o efeito; uma penalidade alta pode atrapalhar a cópia exata de números, nomes e hashes.
+
+**2. A IA fica "pensando" sem fim e não responde.** [estimativa]
+- Aguarde um pouco: modelos com raciocínio escrevem bastante antes da resposta, e em conversa longa o primeiro texto demora (a leitura dos resultados é mais lenta que a escrita).
+- Se passar de alguns minutos, clique em parar e reenvie pedindo uma resposta curta e objetiva.
+- Reduza o raciocínio: em **Advanced Params** do modelo, adicione o parâmetro `reasoning_effort` com o valor `low` (se o motor aceitar). O raciocínio curto pode piorar a qualidade da análise; não testamos.
+- Confira se não é loop (pergunta 1) e se a janela não estourou (pergunta 5).
+
+**3. A IA responde muito rápido, mas de forma rasa ou simplificada.** [estimativa]
+- Peça explicitamente: "pesquise no caso antes de responder e cite os arquivos e trechos".
+- Confira se as **ferramentas do IPED estão ligadas** no modelo Analista IPED (menu **IA → Ferramentas da IA**). Sem ferramentas, a IA responde de memória, não do caso.
+- Se você baixou o raciocínio (pergunta 2), volte ao padrão.
+- Um modelo muito pequeno (versão leve) raciocina menos. Se a placa permitir, use uma versão maior no Strata.
+
+**4. O Strata está lento.** Veja "Se o Strata estiver lento", acima. O único número que medimos foi ≈ 24,5 tok/s, e isso varia por placa. [testado]
+
+**5. "request exceeds the context window" ou a IA para no meio.** [testado]
+- O Strata recusa pedidos maiores que o contexto escolhido. A guarda de contexto percebe a recusa e refaz o pedido com menos texto antigo; não precisa fazer nada.
+- Se acontecer sempre, o contexto está pequeno: carregue o modelo com 128K e comece uma nova conversa.
+
+**6. A guarda encurtou resultados antigos. Perdi informação?** [testado]
+- Quando a conversa passa da janela, a guarda corta primeiro os **resultados de ferramentas mais antigos** e mantém sempre o prompt e a sua pergunta. Se a resposta depender de algo antigo, peça de novo a busca ou comece uma nova conversa com um resumo.
+- A linha `[contexto] ... cabe` no log mostra quanto da janela está em uso.
+
+**7. A IA chama uma ferramenta e dá erro (argumentos cortados ou HTTP 500).** [testado]
+- Argumentos de ferramenta cortados no meio são consertados pela guarda.
+- Campos com `:` no nome (por exemplo `audio:transcription`) davam HTTP 500; o programa já escapa os `:` nas buscas (versão 1.4.1 em diante).
+
+**8. A IA não acha algo que eu sei que existe.** [estimativa]
+- A busca do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Peça para a IA tentar variações ou use a ferramenta `topic_search`, em que o próprio modelo escolhe os termos.
+- Confirme que o recurso existe no caso: transcrição de áudio e reconhecimento facial vêm **desligados por padrão** no IPED.
+
+**9. Quero comparar valores diferentes.** Mude um por vez, repita a mesma pergunta num caso de treino e compare. Se funcionou melhor na sua placa, conte em uma issue (seção 11).
+
+## 9. Privacidade
 
 Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia casos, perguntas nem respostas para a internet. A internet só é usada para baixar instaladores e modelos.
 
-## 9. O que ainda não foi validado
+## 10. O que ainda não foi validado
 
 - O Strata só foi testado com o modelo e o computador citados na seção 3. A afirmação de que ele roda em placas de 4 e 6 GB vem da página do próprio Strata; não a reproduzimos, e também não comparamos a velocidade dele com a do Ollama.
 - Os parâmetros de amostragem (temperatura 0,6, top P 0,95, top K 20) seguem a recomendação do Qwen3 e estudos publicados; ainda não foram comparados com outros valores em testes reais com o seu modelo.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.
 
-## 10. Quero ajudar a testar e melhorar
+## 11. Quero ajudar a testar e melhorar
 
 Você não precisa saber programar. O que mais ajuda:
 
