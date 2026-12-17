@@ -22,6 +22,7 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 9. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
 10. [Desenvolvimento](#desenvolvimento)
 11. [Origem e histórico do fork](#origem-e-histórico-do-fork)
+12. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
 
 ## Como funciona
 
@@ -87,7 +88,10 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### O modelo "Analista IPED"
 
-- Parâmetros já configurados para análise forense: **temperatura 0,3, top P 0,8, top K 20** (sem penalidade de repetição, que atrapalha copiar números, nomes e hashes exatos; veja a [simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- Parâmetros já configurados para análise forense: **temperatura 0,6, top P 0,95, top K 20** (perfil recomendado pelo Qwen3; temperatura baixa demais não melhora o acerto em estudos e aumenta o risco de repetição em loop; veja as [referências e a simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+
+**Por que esses parâmetros?** Perfil de amostragem moderado (temperatura 0,6): estudos publicados não mostram perda de acerto entre 0 e 1, e valores muito baixos aumentam o risco de a IA repetir o mesmo trecho em loop. O top K 20 e o top P 0,95 cortam as opções improváveis sem engessar a investigação. Os valores vêm do perfil do fabricante do Qwen3 e ainda não foram comparados em testes reais; se a IA ficar repetitiva ou dispersa, ajuste no Open WebUI (veja a [explicação com referências](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)).
+
 - **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
 
 ### Ferramentas que o modelo enxerga
@@ -335,3 +339,14 @@ Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_them
 - **Original**: [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio: o servidor MCP, as ~37 ferramentas sobre a Web API do IPED, o roteamento multi-endpoint e o `web-api-launcher.py`. **As ferramentas originais não foram alteradas.**
 - **Acrescentado neste fork** (para usar com o Open WebUI e distribuir como programa): token e escuta local, auditoria em cadeia de hash, remoção de marcadores sob controle, prompt do analista, `topic_search`, resultados com trecho, guarda de contexto, janela em assistente, executável `iped-ia-mcp` para Windows e o suporte ao Strata.
 - **Versões**: a janela da 0.6.x continua na release `v0.6.0` e na branch `estavel-v0.6`. Em 1.0 veio o assistente em etapas; em 1.1 o programa passou a rodar sem janela de terminal; em 1.3 o motor ficou só no Ollama com instalação automática; em **1.4** o **Strata** virou o motor prioritário, com o Ollama como alternativa. Cada versão tem notas na aba Releases.
+
+## Colabore: testadores, colaboradores e quem quer melhorar a ferramenta
+
+Este projeto é feito para quem trabalha com perícia e análise de dados no IPED, e melhora com o uso real. Se você quer ajudar, qualquer contribuição vale:
+
+- **Testar** em outros computadores e placas (4, 8, 12, 16 GB ou mais) e contar quanto de velocidade, memória e contexto funcionou. Os números medidos por vocês substituem as simulações dos guias.
+- **Comparar** Strata e Ollama, e os modelos recomendados, com casos reais (sem enviar dados sigilosos).
+- **Relatar problemas** e sugerir melhorias abrindo uma [issue](../../issues), dizendo a versão do programa, o motor usado e o que aconteceu.
+- **Contribuir com código ou documentação** por pull request; o [guia para leigos](docs/GUIA-IA.md) e a seção Desenvolvimento acima mostram como rodar os testes.
+
+Nunca publique dados de casos, nomes de investigados nem trechos de provas em issues ou pull requests.

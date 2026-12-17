@@ -22,8 +22,9 @@ LOGITS = [3.2, 2.9, 2.5] + [2.0 - 0.055 * i for i in range(29)]
 
 SETTINGS = (
     ("Criativo (temp 1,0 / top P 1,0 / sem top K)", 1.0, 1.0, 0),
-    ("Anterior do programa (temp 0,5 / top P 0,6)", 0.5, 0.6, 0),
-    ("Atual (temp 0,3 / top P 0,8 / top K 20)", 0.3, 0.8, 20),
+    ("Atual (temp 0,6 / top P 0,95 / top K 20)", 0.6, 0.95, 20),
+    ("Anterior, v1.4.2 (temp 0,3 / top P 0,8 / top K 20)", 0.3, 0.8, 20),
+    ("v1.4.1 e antes (temp 0,5 / top P 0,6)", 0.5, 0.6, 0),
     ("Rígido (temp 0,1 / top P 0,5 / top K 10)", 0.1, 0.5, 10),
 )
 
@@ -55,13 +56,13 @@ def main() -> None:
     base = distribution(1.0, 1.0, 0)
     unlikely = [i for i, p in enumerate(base) if p < 0.05]
     print("SIMULAÇÃO com distribuição ilustrativa (não é medição de modelo real)\n")
-    print(f"{'Configuração':<48}{'Candidatos':>11}{'Mesma escolha em 2 execuções':>30}{'Sai um improvável em 100 escolhas':>36}")
+    print(f"{'Configuração':<54}{'Candidatos':>11}{'Mesma escolha em 2 execuções':>30}{'Sai um improvável em 100 escolhas':>36}")
     for name, temp, top_p, top_k in SETTINGS:
         probs = distribution(temp, top_p, top_k)
         candidates = sum(1 for p in probs if p > 0)
         same = sum(p * p for p in probs)
         bad = sum(probs[i] for i in unlikely)
-        print(f"{name:<48}{candidates:>11}{same * 100:>29.1f}%{(1 - (1 - bad) ** 100) * 100:>35.1f}%")
+        print(f"{name:<54}{candidates:>11}{same * 100:>29.1f}%{(1 - (1 - bad) ** 100) * 100:>35.1f}%")
     print(f"\nImprovável = candidato com menos de 5% no modelo puro ({len(unlikely)} dos {len(LOGITS)} candidatos desta simulação).")
 
 

@@ -318,12 +318,12 @@ def _api(method: str, url: str, body: object = None, token: str | None = None, t
 # As 33 ferramentas + prompt + resultado estouram 8k: o Ollama corta o começo da conversa
 # (inclusive a pergunta) e o template Qwen falha com "No user query found in messages".
 NUM_CTX = 131072  # janela padrão (~130 mil tokens): o usuário não precisa configurar nada
-# Amostragem do "Analista IPED": análise de evidências pede respostas estáveis e fiéis ao que as ferramentas devolveram.
-# Temperatura baixa e top K/top P cortam os candidatos improváveis (fonte de erros); não baixamos a zero para o modelo
-# ainda poder variar os termos de busca e não entrar em repetição. Sem penalidade de repetição: ela atrapalha copiar
-# números, nomes e hashes exatos. Veja a simulação em docs/GUIA-IA.md e scripts/simular_parametros.py.
-TEMPERATURE = 0.3
-TOP_P = 0.8
+# Amostragem do "Analista IPED". Perfil recomendado pelo fabricante do Qwen3 (modo com raciocínio): temperatura 0,6,
+# top P 0,95, top K 20. Em estudos, temperatura entre 0 e 1 quase não muda o acerto em resolução de problemas, e
+# temperatura muito baixa aumenta o risco de o modelo entrar em repetição (loop). A fidelidade ao que as ferramentas devolveram
+# vem do prompt e dos resultados, não de baixar a temperatura. Sem penalidade de repetição por padrão. Veja docs/GUIA-IA.md.
+TEMPERATURE = 0.6
+TOP_P = 0.95
 TOP_K = 20
 GUARD_PORT = 11435  # guarda de contexto entre o Open WebUI e o Ollama (11434)
 
