@@ -13,10 +13,12 @@ Este guia é para quem **não é da área de informática**. Em poucas páginas 
 
 | | **Strata** (prioritário) | **Ollama** (alternativa) |
 |---|---|---|
-| Para quem | Quem tem memória de sobra (placa de vídeo e RAM) e quer um modelo grande e mais capaz | Quem quer o caminho mais simples, ou tem pouca memória |
-| Instalação | Você instala o Strata ([github.com/Niko1221/Strata](https://github.com/Niko1221/Strata)). **Este programa não instala o Strata.** | **Este programa instala sozinho** o Ollama e baixa o modelo |
-| Modelo | Você escolhe e carrega no Strata | Quatro modelos prontos, o programa sugere o que cabe na sua placa |
+| Para quem | **Todos os tamanhos de computador, inclusive os de pouca memória.** Segundo a página do Strata, os pacotes do `Qwen4-35B-A3B` começam numa placa de 6 GB e o `Inkling 2 Mini` começa numa de 4 GB; quanto mais memória, mais rápido | Quando o Strata não roda no seu computador (veja "Placas aceitas" abaixo) ou não instalou, e quem quer um caminho que o programa tenta fazer sozinho |
+| Instalação | Você instala o Strata ([github.com/Niko1221/Strata](https://github.com/Niko1221/Strata)). **Este programa não instala o Strata.** Passo a passo [abaixo](#instalar-o-strata-e-o-ollama-passo-a-passo) | O programa **tenta** instalar sozinho o Ollama e baixar o modelo, **mas isso nem sempre funciona** e pode exigir instalação manual (passo a passo abaixo) |
+| Modelo | Você escolhe e carrega no Strata; a tela dele mostra quanta memória cada versão pede | Quatro modelos prontos; o programa sugere o que cabe na sua placa |
 | Quando falta memória | Recusa o pedido grande demais (o programa refaz com menos texto) | Divide o modelo entre placa e RAM, e fica mais lento |
+
+**Placas aceitas pelo Strata** (segundo a página dele): NVIDIA RTX 20, 30, 40 e 50; AMD RX 6800/6900 (experimental), RX 7700 a 7900, RX 9060/9070 e AI PRO R9700. Se a sua placa não está na lista (por exemplo, uma GTX antiga, ou só processador), use o Ollama.
 
 **Na dúvida, deixe em "Automático"** (já vem assim): se o Strata estiver aberto com um modelo carregado, ele é usado; se não, o programa usa o Ollama.
 
@@ -27,6 +29,30 @@ Você escolhe o motor na etapa **IA** do programa, no campo **Motor de IA**:
 - **Somente Ollama**: ignora o Strata, mesmo aberto.
 
 O programa também tem a janela **IA → Motores de IA (Strata e Ollama)**, com um cartão para cada motor mostrando o estado dele (se está respondendo e qual modelo), o botão **Verificar de novo** e a escolha de qual usar.
+
+## Instalar o Strata e o Ollama (passo a passo)
+
+Você precisa de **um** dos dois; se quiser os dois, instale ambos. Precisa de internet só para baixar.
+
+### Strata (recomendado)
+
+1. Abra [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata) e baixe o instalador do Windows (link "Download Strata for Windows, Linux or Mac"; o arquivo se chama `Strata-<versão>-windows-x64-setup.exe`).
+2. Dê dois cliques no instalador. Na primeira vez que o Strata abre, ele **baixa o motor para a sua placa de vídeo** (leva alguns minutos).
+3. Na tela **Modelos**, escolha o modelo (recomendado: `Qwen4-35B-A3B`), a versão e o **Contexto da conversa** (64K no mínimo; 128K se couber). A tela mostra quanta memória a versão pede e quanto o seu computador tem livre.
+4. Clique em **Carregar modelo** e espere ficar pronto (o modelo é baixado na primeira vez; são vários GB).
+5. Abra este programa e use **Automático** (ou **Somente Strata**): ele acha o Strata sozinho.
+
+Se o Windows ou o antivírus bloquear o Strata (o programa não é assinado digitalmente), libere-o. Se ele não abrir, rode `strata doctor --live` no terminal para ver o motivo. Há também instalação e uso pelo terminal (`strata launch`); veja a página do Strata.
+
+### Ollama (alternativa)
+
+**O programa tenta instalar o Ollama sozinho** (primeiro pelo winget, depois pelo instalador oficial) e baixar o modelo. **Isso nem sempre funciona**: rede com proxy (erro 407), antivírus, winget ausente ou falta de permissão podem impedir. Nesse caso, faça à mão (uns 3 minutos):
+
+1. Abra [ollama.com/download/windows](https://ollama.com/download/windows) e baixe o `OllamaSetup.exe` (em rede com proxy, baixe pelo navegador, que já está autenticado).
+2. Dê dois cliques e clique em **Install** (não precisa mudar nada).
+3. Abra o Ollama pelo menu Iniciar. Um ícone de lhama aparece perto do relógio.
+4. Baixe um modelo: abra o **Prompt de Comando** e digite `ollama pull qwen3:8b` (troque pelo modelo da sua placa, tabela da seção 4). Se a internet cair, repita o comando: ele continua de onde parou.
+5. No programa, clique em **Verificar de novo**.
 
 ## 3. Usando o Strata
 
@@ -52,7 +78,7 @@ O programa também tem a janela **IA → Motores de IA (Strata e Ollama)**, com 
 
 ## 4. Usando o Ollama
 
-Não precisa instalar nada antes. Na etapa **Assistente de IA**, escolha um dos modelos prontos e clique em **Baixar e usar**. O programa instala o Ollama (se faltar), baixa o modelo (só na primeira vez, são alguns GB) e já o seleciona.
+Na etapa **Assistente de IA**, escolha um dos modelos prontos e clique em **Baixar e usar**. O programa **tenta** instalar o Ollama (se faltar), baixa o modelo (só na primeira vez, são alguns GB) e já o seleciona. **Se a instalação automática falhar, siga o passo a passo manual acima.**
 
 | Modelo pronto | Nome no Ollama | Tamanho do download | Indicado para |
 |---|---|---|---|
@@ -69,23 +95,22 @@ Se o programa não conseguir instalar sozinho, ele abre um passo a passo manual.
 
 Regra prática: **o modelo mais o contexto precisam caber na memória**. Contexto maior consome mais memória e deixa a primeira resposta mais lenta.
 
-- **Menos de 6 GB de VRAM, ou sem placa dedicada:** Ollama com o modelo **Leve**. Funciona, mas é mais lento e simples.
-- **6 a 11 GB de VRAM:** Ollama com o **Equilibrado** é o ponto de partida.
-- **12 a 20 GB de VRAM:** Ollama com o **Potente**, ou Strata se você tiver bastante RAM.
+- **Qualquer tamanho de placa aceita pelo Strata (recomendado):** use o Strata. Segundo a página dele, os pacotes do `Qwen4-35B-A3B` começam numa placa de 6 GB e o `Inkling 2 Mini` numa de 4 GB. Lembre que **o modelo usa placa + RAM**: a tela do Strata mostra quanto cada versão pede (no nosso teste, o Compact do `Qwen4-35B-A3B` pediu 31 GB de memória). Quanto mais memória, mais rápido.
+- **Placa que o Strata não aceita, só processador, ou Strata que não instalou:** Ollama. Menos de 6 GB: `qwen3:4b` (Leve). De 6 a 11 GB: `qwen3:8b` (Equilibrado). De 12 GB em diante: `qwen3:14b` (Potente).
 - **16 GB de VRAM e 64 GB de RAM** (configuração em que o Strata foi testado): Strata com `Qwen4-35B-A3B` Compact.
 
 Para ver o que o seu computador tem e o que cabe, use o menu **IA → Desempenho e contexto**. Ele mostra a memória, estima o que cabe e recomenda modelo e contexto.
 
 ### Simulação rápida: o que esperar por tamanho de placa
 
-> **É uma simulação, não uma medição.** Os valores são estimativas por faixas, feitas a partir do comportamento típico de modelos desse porte; a sua máquina pode ficar acima ou abaixo. **A única medida real aqui** é a do Strata: cerca de 24,5 tokens por segundo de escrita com o `Qwen4-35B-A3B` Compact numa máquina de 16 GB de VRAM e 64 GB de RAM. Para números da sua máquina, use **IA → Desempenho e contexto** e o indicador de velocidade (tok/s) do chat.
+> **É uma simulação, não uma medição.** Os valores são estimativas por faixas, feitas a partir do comportamento típico de modelos desse porte; a sua máquina pode ficar acima ou abaixo. **A única medida real aqui** é a do Strata: cerca de 24,5 tokens por segundo de escrita com o `Qwen4-35B-A3B` Compact numa máquina de 16 GB de VRAM e 64 GB de RAM. **Não medimos o Strata em placas de 4 e 8 GB, e não comparamos a velocidade dele com a do Ollama.** Para números da sua máquina, use **IA → Desempenho e contexto** e o indicador de velocidade (tok/s) do chat.
 
-| Placa de vídeo | Motor e modelo sugerido | Contexto confortável | Escrita da resposta (tokens/s) | Leitura do material (tokens/s) | Análise típica* |
-|---|---|---|---|---|---|
-| **4 GB** | Ollama, `qwen3:4b` (Leve) | 8K a 16K tokens, poucas ferramentas ligadas | 15 a 30 | 200 a 500 | ≈ 2 a 5 min |
-| **8 GB** | Ollama, `qwen3:8b` (Equilibrado) | até 32K na placa; 128K passa para a RAM e a leitura fica lenta | 25 a 45 | 500 a 1.200 | ≈ 1 a 2,5 min |
-| **16 GB** | Ollama, `qwen3:14b` (Potente) | 64K a 128K | 20 a 40 | 600 a 1.500 | ≈ 1 a 2,5 min |
-| **16 GB + 64 GB de RAM** | Strata, `Qwen4-35B-A3B` Compact | 64K a 128K | ≈ 24 (medido) | não medido | ≥ 1 min só de escrita, mais a leitura |
+| Placa de vídeo | **Strata** (recomendado) | **Ollama** (alternativa), estimativa |
+|---|---|---|
+| **4 GB** | Começa com modelos pequenos como o `Inkling 2 Mini` (página do Strata); velocidade **não medida** | `qwen3:4b`, contexto 8K a 16K, escrita 15 a 30 tok/s, leitura 200 a 500 tok/s, análise ≈ 2 a 5 min |
+| **8 GB** | `Qwen4-35B-A3B` começa em 6 GB (página do Strata), somando placa + RAM; velocidade **não medida** | `qwen3:8b`, contexto até 32K, escrita 25 a 45 tok/s, leitura 500 a 1.200 tok/s, análise ≈ 1 a 2,5 min |
+| **16 GB** | O mesmo, mais rápido com mais memória; velocidade **não medida** | `qwen3:14b`, contexto 64K a 128K, escrita 20 a 40 tok/s, leitura 600 a 1.500 tok/s, análise ≈ 1 a 2,5 min |
+| **16 GB + 64 GB de RAM** | `Qwen4-35B-A3B` Compact, contexto 64K a 128K, escrita **≈ 24 tok/s (medido)**, leitura não medida | (não aplicável) |
 
 \* *Uma análise típica = a IA lê cerca de **40 mil tokens** (resultados de várias buscas no IPED, ou uns 30 mil palavras) e escreve cerca de **1.500 tokens** (uma resposta de uma página). O tempo é leitura + escrita. Perguntas curtas levam bem menos; investigações com muitas buscas, mais.*
 
@@ -142,7 +167,7 @@ Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia c
 
 ## 9. O que ainda não foi validado
 
-- O Strata só foi testado com o modelo e o computador citados na seção 3.
+- O Strata só foi testado com o modelo e o computador citados na seção 3. A afirmação de que ele roda em placas de 4 e 6 GB vem da página do próprio Strata; não a reproduzimos, e também não comparamos a velocidade dele com a do Ollama.
 - Os parâmetros de amostragem (temperatura 0,3, top P 0,8, top K 20) vêm de critério técnico e de uma simulação ilustrativa; ainda não foram comparados com outros valores em testes reais.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.
