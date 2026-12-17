@@ -39,6 +39,8 @@ Você precisa de **um** dos dois; se quiser os dois, instale ambos. Precisa de i
 
 ### Strata (recomendado)
 
+Site e instalador: [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata). O chat é o [Open WebUI](https://github.com/open-webui/open-webui), que o programa configura sozinho.
+
 1. Abra [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata) e baixe o instalador do Windows (link "Download Strata for Windows, Linux or Mac"; o arquivo se chama `Strata-<versão>-windows-x64-setup.exe`).
 2. Dê dois cliques no instalador. Na primeira vez que o Strata abre, ele **baixa o motor para a sua placa de vídeo** (leva alguns minutos).
 3. Na tela **Modelos**, escolha o modelo (recomendado: `Qwen4-35B-A3B`), a versão e o **Contexto da conversa** (64K no mínimo; 128K se couber). A tela mostra quanta memória a versão pede e quanto o seu computador tem livre.
@@ -136,6 +138,24 @@ O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mex
 | **Top K** | 20 | Só os 20 candidatos mais prováveis de cada palavra podem ser escolhidos |
 | **Top P** | 0,95 | Entre eles, só os que somam 95% da probabilidade |
 | Penalidade de repetição | desligada | Não usamos por padrão |
+
+### Onde mudar a temperatura, o top P, o top K e os outros
+
+Os valores ficam no Open WebUI (o chat), não no Strata nem no Ollama: o chat envia os valores em cada pedido ao motor, e o Strata os respeita (a página dele lista temperatura, top P, top K, mín. P, semente e penalidades). Há três lugares, do mais permanente ao mais pontual. Os nomes dos menus abaixo seguem a [documentação do Open WebUI](https://docs.openwebui.com/features/chat-conversations/chat-features/chat-params); versões diferentes podem trocar de lugar ou de nome.
+
+1. **No modelo "Analista IPED" (vale para todos os chats que usam esse modelo).**
+   1. No Open WebUI, abra **Workspace → Models** (Espaço de trabalho → Modelos).
+   2. Clique no modelo **Analista IPED** (ou nos três pontinhos → **Edit**).
+   3. Clique na linha **Advanced Params** (ela mostra quantos parâmetros foram alterados).
+   4. Mude **Temperature**, **Top P**, **Top K** e o que mais precisar. Para um parâmetro que não aparece na lista, use **Add Custom Parameter** (por exemplo, `presence_penalty`, ou `reasoning_effort` com o valor `low`, se o seu motor aceitar; não testamos).
+   5. Clique em **Save & Update**.
+   Observação: **reabrir o programa recria esse modelo com os valores padrão (0,6, 0,95 e 20)**; se quiser manter os seus, use o lugar 2 ou 3.
+2. **Na sua conta (vale para todos os seus chats).** Clique no seu nome → **Settings** → **General** → **Advanced Parameters**. O valor da conta vence o do modelo.
+3. **Só neste chat.** No chat, clique no ícone de controles ao lado do campo de mensagem (**Controls** / controles do chat), expanda **Advanced Params** e ajuste. Vale só para essa conversa e vence os outros dois. Esse menu pode exigir permissão de administrador; o programa abre o Open WebUI sem login, no seu computador.
+
+A ordem de prioridade, da maior para a menor, é: controles do próprio modelo, valor do chat, valor da conta, valor do modelo no Workspace.
+
+**Como testar uma mudança:** altere um parâmetro por vez, repita a mesma pergunta num caso de treino e compare as respostas. Se a IA ficar repetitiva, suba um pouco a temperatura (0,6 → 0,7); se ficar dispersa ou inventar, baixe (0,6 → 0,5). A seção a seguir explica as razões. Em placas diferentes o resultado muda, e contar o que funcionou ajuda o projeto (seção 11).
 
 ### Por que 0,6 e não um valor baixo (0,1 a 0,3)
 
