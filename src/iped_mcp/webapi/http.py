@@ -169,6 +169,18 @@ class WebApi:
                 await asyncio.sleep(self.backoff * 2**attempt)
         raise AssertionError("inalcançável")
 
+    async def raw(self, source: str, doc_id: int, max_bytes: int = 5_000_000) -> bytes:
+        """Bytes do arquivo original (até ``max_bytes``), para itens pequenos como tabelas HTML do IPED."""
+        async with self._client.stream("GET", f"/sources/{_seg(source)}/docs/{int(doc_id)}/content") as response:
+            if response.status_code >= 400:
+                raise ItemUnavailable(source, doc_id, response.status_code)
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data.extend(chunk)
+                if len(data) >= max_bytes:
+                    break
+        return bytes(data[:max_bytes])
+
     async def save_content(self, source: str, doc_id: int, folder: Path, kind: str = "content") -> dict[str, Any]:
         """Grava o arquivo bruto (``content``) ou a miniatura (``thumb``) em ``folder``.
 
