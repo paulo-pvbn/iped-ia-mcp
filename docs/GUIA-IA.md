@@ -39,6 +39,8 @@ Você precisa de **um** dos dois; se quiser os dois, instale ambos. Precisa de i
 
 ### Strata (recomendado)
 
+Site e instalador: [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata). O chat é o [Open WebUI](https://github.com/open-webui/open-webui), que o programa configura sozinho.
+
 1. Abra [github.com/Niko1221/Strata](https://github.com/Niko1221/Strata) e baixe o instalador do Windows (link "Download Strata for Windows, Linux or Mac"; o arquivo se chama `Strata-<versão>-windows-x64-setup.exe`).
 2. Dê dois cliques no instalador. Na primeira vez que o Strata abre, ele **baixa o motor para a sua placa de vídeo** (leva alguns minutos).
 3. Na tela **Modelos**, escolha o modelo (recomendado: `Qwen4-35B-A3B`), a versão e o **Contexto da conversa** (64K no mínimo; 128K se couber). A tela mostra quanta memória a versão pede e quanto o seu computador tem livre.
@@ -137,6 +139,24 @@ O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mex
 | **Top P** | 0,95 | Entre eles, só os que somam 95% da probabilidade |
 | Penalidade de repetição | desligada | Não usamos por padrão |
 
+### Onde mudar a temperatura, o top P, o top K e os outros
+
+Os valores ficam no Open WebUI (o chat), não no Strata nem no Ollama: o chat envia os valores em cada pedido ao motor, e o Strata os respeita (a página dele lista temperatura, top P, top K, mín. P, semente e penalidades). Há três lugares, do mais permanente ao mais pontual. Os nomes dos menus abaixo seguem a [documentação do Open WebUI](https://docs.openwebui.com/features/chat-conversations/chat-features/chat-params); versões diferentes podem trocar de lugar ou de nome.
+
+1. **No modelo "Analista IPED" (vale para todos os chats que usam esse modelo).**
+   1. No Open WebUI, abra **Workspace → Models** (Espaço de trabalho → Modelos).
+   2. Clique no modelo **Analista IPED** (ou nos três pontinhos → **Edit**).
+   3. Clique na linha **Advanced Params** (ela mostra quantos parâmetros foram alterados).
+   4. Mude **Temperature**, **Top P**, **Top K** e o que mais precisar. Para um parâmetro que não aparece na lista, use **Add Custom Parameter** (por exemplo, `presence_penalty`, ou `reasoning_effort` com o valor `low`, se o seu motor aceitar; não testamos).
+   5. Clique em **Save & Update**.
+   Observação: **reabrir o programa recria esse modelo com os valores padrão (0,6, 0,95 e 20)**; se quiser manter os seus, use o lugar 2 ou 3.
+2. **Na sua conta (vale para todos os seus chats).** Clique no seu nome → **Settings** → **General** → **Advanced Parameters**. O valor da conta vence o do modelo.
+3. **Só neste chat.** No chat, clique no ícone de controles ao lado do campo de mensagem (**Controls** / controles do chat), expanda **Advanced Params** e ajuste. Vale só para essa conversa e vence os outros dois. Esse menu pode exigir permissão de administrador; o programa abre o Open WebUI sem login, no seu computador.
+
+A ordem de prioridade, da maior para a menor, é: controles do próprio modelo, valor do chat, valor da conta, valor do modelo no Workspace.
+
+**Como testar uma mudança:** altere um parâmetro por vez, repita a mesma pergunta num caso de treino e compare as respostas. Se a IA ficar repetitiva, suba um pouco a temperatura (0,6 → 0,7); se ficar dispersa ou inventar, baixe (0,6 → 0,5). A seção a seguir explica as razões. Em placas diferentes o resultado muda, e contar o que funcionou ajuda o projeto (seção 11).
+
 ### Por que 0,6 e não um valor baixo (0,1 a 0,3)
 
 A dúvida é natural: pesquisa forense pede exatidão, então "quanto mais frio, melhor"? **As pesquisas não sustentam isso**, e foi por isso que o valor mudou de 0,3 (v1.4.2) para 0,6:
@@ -183,6 +203,50 @@ Antes de mudar o modelo, confira o que costuma roubar a memória da placa. São 
 5. Se a placa-mãe tiver vídeo integrado, ligue o monitor nela para liberar memória da placa.
 
 Em placas diferentes o equilíbrio entre **tamanho do contexto, versão do modelo e velocidade** muda: o programa está em fase de testes e pode ser preciso ajustar esses parâmetros para a sua placa. Conte o resultado em uma issue (seção 11).
+
+### Perguntas frequentes
+
+Respostas curtas, com o ajuste principal de cada caso. **[testado]** = aconteceu nos nossos testes e o programa já trata ou corrigiu. **[estimativa]** = vem da recomendação do fabricante do modelo e de estudos publicados, e ainda não foi confirmado nos nossos testes. Mude **um ajuste por vez** (onde: seção 7, "Onde mudar a temperatura...").
+
+**1. A IA entra em loop (repete a mesma frase ou a mesma busca).** [estimativa]
+Causas conhecidas e o que fazer, nesta ordem:
+- *Temperatura baixa demais* (perto de 0 a 0,3): é a causa mais citada. Use 0,6 (o padrão) ou suba até 0,7.
+- *Contexto cheio ou perto do limite:* comece uma **nova conversa** e confira a janela (128K no Strata). Conversas muito longas pioram o loop.
+- *Contexto pequeno demais:* a IA esquece o que já fez e repete. Aumente o contexto no Strata (64K no mínimo, 128K se couber).
+- *Repetição de busca:* peça "use outro conjunto de termos" ou "resuma o que já encontrou e siga adiante".
+- Só se continuar: adicione uma penalidade de repetição leve (parâmetro `presence_penalty`, com o menu "Add Custom Parameter"). Não testamos o efeito; uma penalidade alta pode atrapalhar a cópia exata de números, nomes e hashes.
+
+**2. A IA fica "pensando" sem fim e não responde.** [estimativa]
+- Aguarde um pouco: modelos com raciocínio escrevem bastante antes da resposta, e em conversa longa o primeiro texto demora (a leitura dos resultados é mais lenta que a escrita).
+- Se passar de alguns minutos, clique em parar e reenvie pedindo uma resposta curta e objetiva.
+- Reduza o raciocínio: em **Advanced Params** do modelo, adicione o parâmetro `reasoning_effort` com o valor `low` (se o motor aceitar). O raciocínio curto pode piorar a qualidade da análise; não testamos.
+- Confira se não é loop (pergunta 1) e se a janela não estourou (pergunta 5).
+
+**3. A IA responde muito rápido, mas de forma rasa ou simplificada.** [estimativa]
+- Peça explicitamente: "pesquise no caso antes de responder e cite os arquivos e trechos".
+- Confira se as **ferramentas do IPED estão ligadas** no modelo Analista IPED (menu **IA → Ferramentas da IA**). Sem ferramentas, a IA responde de memória, não do caso.
+- Se você baixou o raciocínio (pergunta 2), volte ao padrão.
+- Um modelo muito pequeno (versão leve) raciocina menos. Se a placa permitir, use uma versão maior no Strata.
+
+**4. O Strata está lento.** Veja "Se o Strata estiver lento", acima. O único número que medimos foi ≈ 24,5 tok/s, e isso varia por placa. [testado]
+
+**5. "request exceeds the context window" ou a IA para no meio.** [testado]
+- O Strata recusa pedidos maiores que o contexto escolhido. A guarda de contexto percebe a recusa e refaz o pedido com menos texto antigo; não precisa fazer nada.
+- Se acontecer sempre, o contexto está pequeno: carregue o modelo com 128K e comece uma nova conversa.
+
+**6. A guarda encurtou resultados antigos. Perdi informação?** [testado]
+- Quando a conversa passa da janela, a guarda corta primeiro os **resultados de ferramentas mais antigos** e mantém sempre o prompt e a sua pergunta. Se a resposta depender de algo antigo, peça de novo a busca ou comece uma nova conversa com um resumo.
+- A linha `[contexto] ... cabe` no log mostra quanto da janela está em uso.
+
+**7. A IA chama uma ferramenta e dá erro (argumentos cortados ou HTTP 500).** [testado]
+- Argumentos de ferramenta cortados no meio são consertados pela guarda.
+- Campos com `:` no nome (por exemplo `audio:transcription`) davam HTTP 500; o programa já escapa os `:` nas buscas (versão 1.4.1 em diante).
+
+**8. A IA não acha algo que eu sei que existe.** [estimativa]
+- A busca do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Peça para a IA tentar variações ou use a ferramenta `topic_search`, em que o próprio modelo escolhe os termos.
+- Confirme que o recurso existe no caso: transcrição de áudio e reconhecimento facial vêm **desligados por padrão** no IPED.
+
+**9. Quero comparar valores diferentes.** Mude um por vez, repita a mesma pergunta num caso de treino e compare. Se funcionou melhor na sua placa, conte em uma issue (seção 11).
 
 ## 9. Privacidade
 
