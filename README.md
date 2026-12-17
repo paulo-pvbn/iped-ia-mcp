@@ -13,6 +13,8 @@ MCP server (FastMCP) para interagir com dados telemáticos indexados no IPED.
 >   (Windows, na aba Releases). Veja a seção "Open WebUI (fork…)" abaixo.
 > - Para fazer o seu modelo conversar com os casos: use o executável deste repositório + Open WebUI + Ollama.
 
+> **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: como escolher entre Strata e Ollama, o modelo recomendado, quanta memória o computador precisa e os ajustes de contexto.
+
 - Endpoints IPED: variáveis de ambiente `IPED_ENDPOINTS` (múltiplos) ou
   `IPED_URL` (único, padrão `http://localhost:1234`)
 - Transporte: HTTP (streamable) em `http://127.0.0.1:8000/mcp`

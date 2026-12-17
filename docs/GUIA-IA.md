@@ -1,0 +1,104 @@
+# Guia da IA: Strata ou Ollama, modelo, memória e ajustes
+
+Este guia é para quem **não é da área de informática**. Em poucas páginas você escolhe o motor de IA, o modelo e confere se o seu computador aguenta. Tudo roda **neste computador**: nenhum caso, pergunta ou resposta sai dele.
+
+## 1. O que é cada coisa
+
+- **Motor de IA**: o programa que "roda" o modelo. Aqui há dois: **Strata** (prioritário) e **Ollama** (alternativa).
+- **Modelo**: o "cérebro" que responde. Modelos maiores raciocinam melhor, mas pedem mais memória e demoram mais.
+- **Contexto (em tokens)**: o tamanho da "memória de curto prazo" da conversa. Um token é um pedaço de palavra; 1.000 tokens são cerca de 700 palavras. Pergunta, instruções, resultados das buscas no IPED e resposta ocupam esse espaço. **Se o contexto for pequeno, a IA esquece o começo da conversa** ou o motor recusa o pedido.
+- **VRAM**: a memória da placa de vídeo. **RAM**: a memória do computador. Quanto mais memória, maior o modelo que cabe.
+
+## 2. Qual motor usar
+
+| | **Strata** (prioritário) | **Ollama** (alternativa) |
+|---|---|---|
+| Para quem | Quem tem memória de sobra (placa de vídeo e RAM) e quer um modelo grande e mais capaz | Quem quer o caminho mais simples, ou tem pouca memória |
+| Instalação | Você instala o Strata ([github.com/Niko1221/Strata](https://github.com/Niko1221/Strata)). **Este programa não instala o Strata.** | **Este programa instala sozinho** o Ollama e baixa o modelo |
+| Modelo | Você escolhe e carrega no Strata | Quatro modelos prontos, o programa sugere o que cabe na sua placa |
+| Quando falta memória | Recusa o pedido grande demais (o programa refaz com menos texto) | Divide o modelo entre placa e RAM, e fica mais lento |
+
+**Na dúvida, deixe em "Automático"** (já vem assim): se o Strata estiver aberto com um modelo carregado, ele é usado; se não, o programa usa o Ollama.
+
+Você escolhe o motor na etapa **IA** do programa, no campo **Motor de IA**:
+
+- **Automático**: Strata se ele responder, senão Ollama.
+- **Somente Strata**: se o Strata não responder, o chat não abre e a mensagem diz o que fazer.
+- **Somente Ollama**: ignora o Strata, mesmo aberto.
+
+O programa também tem a janela **IA → Motores de IA (Strata e Ollama)**, com um cartão para cada motor mostrando o estado dele (se está respondendo e qual modelo), o botão **Verificar de novo** e a escolha de qual usar.
+
+## 3. Usando o Strata
+
+1. Instale o Strata e abra o aplicativo (ou rode `strata launch` no terminal).
+2. Na tela **Modelos**, escolha o modelo, a versão e o **Contexto da conversa**, e clique em **Carregar modelo** (veja a imagem abaixo).
+3. Espere aparecer que o modelo está pronto. Depois abra este programa: ele acha o Strata sozinho e mostra o nome do modelo na etapa **IA**.
+
+![Tela Modelos do Strata: modelo Qwen4-35B-A3B, versão Compact, contexto 64K](img/strata-modelos.png)
+
+*Tela Modelos do Strata. Nesta imagem: modelo **Qwen4-35B-A3B**, versão **Compact** (o Strata avisa "Precisa de 31 GB de memória"), contexto **64K**, previsão **Automático** e **Ler imagens** ligado.*
+
+**O que cada campo significa**
+
+- **Modelo e Versão**: o Strata mostra quanta memória a versão pede ("Precisa de 31 GB de memória"). Compare com o quadro "Este computador" que fica ao lado, na mesma tela dele.
+- **Contexto da conversa**: use **64K** como mínimo para investigar e **128K** se a memória permitir. "64K" quer dizer cerca de 64 mil tokens.
+- **Previsão**: deixe em **Automático (recomendado)**.
+- **Uso do computador**: "Deixar espaço para o meu trabalho" mantém o computador utilizável. "Desempenho máximo" é mais rápido, mas o resto do computador pode ficar lento.
+- **Ler imagens**: deixa o modelo ler imagens, se a versão tiver essa capacidade. Para o IPED com ferramentas de texto, não precisa mexer.
+
+**Modelo recomendado (Strata):** `Qwen4-35B-A3B`, versão **Compact**. Foi o modelo testado com este programa: executou as ferramentas do IPED pelo chat, com contexto de 128K, num computador com placa de 16 GB de VRAM e 64 GB de RAM. **Se o seu computador tiver menos memória que isso, use o Ollama ou uma versão menor.** Não testamos outras máquinas.
+
+> Dica: se o Strata carregou o modelo mas este programa não o achou, abra a janela **Motores de IA** e clique em **Verificar de novo**. O programa procura o Strata em `http://127.0.0.1:8080` (terminal) e `http://127.0.0.1:47831` (aplicativo de janela).
+
+## 4. Usando o Ollama
+
+Não precisa instalar nada antes. Na etapa **Assistente de IA**, escolha um dos modelos prontos e clique em **Baixar e usar**. O programa instala o Ollama (se faltar), baixa o modelo (só na primeira vez, são alguns GB) e já o seleciona.
+
+| Modelo pronto | Nome no Ollama | Tamanho do download | Indicado para |
+|---|---|---|---|
+| Leve | `qwen3:4b` | ≈ 2,5 GB | Placa com menos de 6 GB de VRAM, ou só processador. Rápido, análise mais simples |
+| Equilibrado | `qwen3:8b` | ≈ 5,2 GB | Placas de 6 a 11 GB. Melhor equilíbrio entre velocidade e qualidade |
+| Potente | `qwen3:14b` | ≈ 9,3 GB | Placas de 12 GB ou mais. Raciocina melhor com muitos itens |
+| Máximo | `qwen3:30b` | ≈ 19 GB | Placas de 20 GB ou mais (ou muita RAM). Mais lento, mais capaz |
+
+A tela **Dependências** já sugere o modelo certo para a memória da sua placa. Com uma placa de 8 GB, o recomendado é o **Equilibrado**.
+
+Se o programa não conseguir instalar sozinho, ele abre um passo a passo manual. Em rede com proxy que pede login (erro 407), baixe o `OllamaSetup.exe` pelo navegador, que já está autenticado.
+
+## 5. Quanto de memória eu preciso?
+
+Regra prática: **o modelo mais o contexto precisam caber na memória**. Contexto maior consome mais memória e deixa a primeira resposta mais lenta.
+
+- **Menos de 6 GB de VRAM, ou sem placa dedicada:** Ollama com o modelo **Leve**. Funciona, mas é mais lento e simples.
+- **6 a 11 GB de VRAM:** Ollama com o **Equilibrado** é o ponto de partida.
+- **12 a 20 GB de VRAM:** Ollama com o **Potente**, ou Strata se você tiver bastante RAM.
+- **16 GB de VRAM e 64 GB de RAM** (configuração em que o Strata foi testado): Strata com `Qwen4-35B-A3B` Compact.
+
+Para ver o que o seu computador tem e o que cabe, use o menu **IA → Desempenho e contexto**. Ele mostra a memória, estima o que cabe e recomenda modelo e contexto.
+
+## 6. Contexto: quanto configurar
+
+- **Strata:** escolha na tela Modelos, **64K** no mínimo e **128K** se couber. O Strata **recusa** pedidos maiores que o contexto escolhido. O programa percebe a recusa e refaz o pedido com menos texto antigo, então a conversa continua.
+- **Ollama:** o programa configura o "Analista IPED" com contexto de 131.072 tokens (128K). Em placas de 8 GB a parte que não cabe na placa vai para a RAM: perguntas curtas seguem rápidas, mas encher a janela deixa a leitura inicial lenta. O botão **Aplicar ajustes no Ollama** (em **IA → Desempenho e contexto**) grava as variáveis recomendadas (cache de contexto `q8_0`, atenção flash, um modelo por vez) e reinicia o Ollama.
+
+Em ambos, o programa corta os resultados de busca mais antigos antes de estourar o contexto, para não perder a sua pergunta nem as instruções.
+
+## 7. Se algo der errado
+
+| Sintoma | O que fazer |
+|---|---|
+| "Somente Strata" e o chat não abre | Abra o Strata, carregue um modelo e clique em **Verificar de novo** |
+| O programa usa o Ollama, mas eu queria o Strata | Confirme que o modelo está **carregado** no Strata (não só baixado). Depois escolha **Somente Strata** |
+| A IA para no meio da investigação | O contexto pode estar pequeno. No Strata, escolha 128K; no Ollama, use um modelo menor ou o botão **Aplicar ajustes** |
+| Resposta lenta | Modelo grande demais para a memória. Use uma versão menor (Strata) ou o modelo **Equilibrado**/**Leve** (Ollama) |
+| O Windows ou o antivírus bloqueia o Strata | Libere o programa. Se continuar, rode `strata doctor --live` e veja a mensagem |
+
+## 8. Privacidade
+
+Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia casos, perguntas nem respostas para a internet. A internet só é usada para baixar instaladores e modelos.
+
+## 9. O que ainda não foi validado
+
+- O Strata só foi testado com o modelo e o computador citados na seção 3.
+- A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
+- A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.
