@@ -142,7 +142,9 @@ def windows_job():
         return None
 
     def attach(proc: subprocess.Popen) -> None:
-        kernel32.AssignProcessToJobObject(job, wintypes.HANDLE(int(proc._handle)))  # type: ignore[attr-defined]
+        handle = getattr(proc, "_handle", None)  # só existe num Popen de verdade
+        if handle is not None:
+            kernel32.AssignProcessToJobObject(job, wintypes.HANDLE(int(handle)))
 
     return attach
 
