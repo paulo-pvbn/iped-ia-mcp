@@ -179,3 +179,13 @@ Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia c
 - Os parâmetros de amostragem (temperatura 0,6, top P 0,95, top K 20) seguem a recomendação do Qwen3 e estudos publicados; ainda não foram comparados com outros valores em testes reais com o seu modelo.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.
+
+## 10. Quero ajudar a testar e melhorar
+
+Você não precisa saber programar. O que mais ajuda:
+
+1. Use o programa em um caso de treino e anote: placa e memória, motor (Strata ou Ollama), modelo, janela de contexto, velocidade percebida e o que deu errado.
+2. Abra uma [issue](../../issues) com essas informações e a versão do programa (aparece na janela). Prints são bem-vindos, mas sem dados de casos, nomes ou provas.
+3. Se mudou temperatura, top K ou top P e a resposta melhorou ou piorou, conte qual valor usou: é assim que os valores pré-configurados da seção "Parâmetros do modelo" deixam de ser só recomendação do fabricante e passam a ser medidos.
+4. Quem programa pode enviar um pull request; os testes rodam com `uv run pytest`.
+
