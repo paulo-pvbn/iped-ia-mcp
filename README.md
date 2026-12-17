@@ -2,7 +2,7 @@
 
 Conversar com um caso do **IPED** usando uma IA que roda **no seu computador**. O programa liga o IPED a um chat
 ([Open WebUI](https://github.com/open-webui/open-webui)) e a um motor de IA local, o **[Strata](https://github.com/Niko1221/Strata)** (prioritário) ou o **Ollama**.
-Por baixo há um servidor **MCP** (FastMCP) com **38 ferramentas** que consultam os dados indexados pelo IPED.
+Por baixo há um servidor **MCP** (FastMCP) com **24 ferramentas** que consultam os dados indexados pelo IPED.
 
 > **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: escolher entre Strata e Ollama, modelo recomendado,
 > quanta memória o computador precisa e ajustes de contexto.
@@ -101,7 +101,7 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### Ferramentas que o modelo enxerga
 
-Cada ferramenta ocupa contexto (a lista inteira passa de 9 mil tokens). O menu **IA → Ferramentas da IA…** lista todas, agrupadas (Geral, Regex, UFED, WhatsApp, Marcadores), mostra o total de tokens e deixa ligar e desligar cada uma; vale no próximo chat. O padrão são as **12 essenciais**: `list_sources`, `search`, `topic_search`, `doc_info`, `doc_text`, `whatsapp_overview`, `whatsapp_account`, `whatsapp_conversation`, `whatsapp_text_search`, `bookmarks_list`, `bookmarks_create`, `bookmarks_add`. Regex e UFED ficam desligadas. Pela linha de comando: `--ferramentas busca,doc_info,...`. O servidor MCP em si continua expondo todas as ferramentas a outros clientes.
+Cada ferramenta ocupa contexto (a lista inteira tem cerca de 4.500 tokens, metade do que tinha antes da reescrita). O menu **IA → Ferramentas da IA…** lista todas, agrupadas (Geral, Regex, UFED, Mensagens, Marcadores), mostra o total de tokens e deixa ligar e desligar cada uma; vale no próximo chat. O padrão são as **12 essenciais**: `list_sources`, `search`, `search_terms`, `item_info`, `item_text`, `chat_overview`, `chat_conversation`, `chat_search`, `bookmarks_list`, `bookmark_items`, `bookmark_create`, `bookmark_add`. Regex e UFED ficam desligadas. Pela linha de comando: `--ferramentas search,item_info,...` (nomes da versão anterior, como `doc_info`, são traduzidos sozinhos). O servidor MCP em si continua expondo todas as ferramentas a outros clientes.
 
 ### Guarda de contexto
 
@@ -116,8 +116,8 @@ Entre o Open WebUI e o motor de IA o programa sobe um pequeno intermediário loc
 
 ### Como o modelo busca melhor
 
-- **`search` já explica os resultados**: para os primeiros (`preview`, padrão 8) devolve nome, caminho, data e o **trecho onde o termo aparece**, sem uma chamada `doc_info` por item.
-- **`topic_search`**: a busca livre do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Esta ferramenta roda cada termo **escolhido pelo próprio modelo** como consulta separada, com a contagem por termo e a união. **Não há lista de temas nem de sinônimos embutida**: quem decide o que procurar é o modelo.
+- **`search` já explica os resultados**: para os primeiros (`preview`, padrão 8) devolve nome, caminho, data e o **trecho onde o termo aparece**, sem uma chamada `item_info` por item. As propriedades dos itens vêm em lote quando o IPED oferece a rota `docs/batch`; nas versões que não têm, em chamadas paralelas.
+- **`search_terms`**: a busca livre do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Esta ferramenta roda cada termo **escolhido pelo próprio modelo** como consulta separada (sem acento e, em palavras longas, com radical: `relatório` vira `relatori*`), com a contagem por termo e a união. **Não há lista de temas nem de sinônimos embutida**: quem decide o que procurar é o modelo.
 - **Campos com `:` no nome** (`audio:transcription`, `ufed:...`, `Communication:From`) precisam de barra (`audio\:transcription`) ou o IPED responde HTTP 500. O programa coloca a barra sozinho nas buscas.
 
 ### GPU de 8 GB
@@ -126,82 +126,76 @@ Modelos acima de ~9B parâmetros não cabem na placa e rodam em parte na CPU, mu
 
 ## Ferramentas do IPED (comandos)
 
-Nomes como o agente os vê no Open WebUI e no opencode (prefixo `iped_` = nome do servidor; no código, as funções não levam o prefixo). **34 ficam ativas por padrão**; as 4 de remoção de marcadores só ligam com `IPED_MCP_ALLOW_DESTRUCTIVE=1` (veja [Segurança](#segurança-e-auditoria)). Toda busca exige `source_id` (use `iped_list_sources`). Os parâmetros vêm do código; `*` marca os obrigatórios.
+Nomes como o agente os vê no Open WebUI e no opencode (prefixo `iped_` = nome do servidor; no código, as funções não levam o prefixo). **21 ficam ativas por padrão**; as 3 que tiram itens, renomeiam ou apagam marcadores só ligam com `IPED_MCP_ALLOW_DESTRUCTIVE=1` (veja [Segurança](#segurança-e-auditoria)). Toda ferramenta de caso exige `source_id` (use `iped_list_sources`). `*` marca os parâmetros obrigatórios. Toda ferramenta declara ao cliente se só lê (`readOnlyHint`) ou se altera algo (`destructiveHint`).
+
+Arquivos gravados pelas ferramentas (itens, CSV, conversas, fotos, exportação de marcadores) vão sempre para a pasta de exportação (`IPED_MCP_EXPORT_DIR`, padrão `~/iped-ia-mcp/exportacoes`), separada por fonte; o modelo não escolhe caminhos. Toda gravação devolve o **SHA-256** do que foi salvo.
 
 #### Descobrir e buscar
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_list_sources` | Lista os sources registrados no IPED (`GET /sources/`) | — |
-| `iped_search` | Busca Lucene livre: contagem total + amostra de doc IDs | `query`*, `source_id`*, `limit`, `extra_filters`, `preview` |
-| `iped_topic_search` | Roda vários termos escolhidos pelo modelo, cada um como busca separada (radical automático em palavras longas), com contagem por termo e união | `source_id`*, `terms`*, `expand`, `limit_per_term`, `extra_filters` |
+| `iped_list_sources` | Fontes do caso (celular, computador, nuvem) de todos os servidores IPED, com avisos de servidor fora do ar | — |
+| `iped_search` | Busca Lucene: total, ids e, para os primeiros, nome, caminho, data e trecho onde o termo aparece | `query*`, `source_id*`, `limit`, `filters`, `preview` |
+| `iped_search_terms` | Vários termos de uma vez, cada um como busca própria (sem acento, com radical), com contagem por termo e união | `source_id*`, `terms*`, `expand`, `per_term`, `filters` |
 
-#### Ler documentos
+#### Ler e exportar itens
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_doc_info` | Propriedades de um documento (conjunto curado, `fields` ou `all`) | `source_id`*, `doc_id`*, `fields`, `all` |
-| `iped_doc_text` | Texto extraído de um documento (truncado, paginado) | `source_id`*, `doc_id`*, `max_chars`, `offset` |
-| `iped_get_document` | Retorna as `properties` completas de um documento | `source_id`*, `doc_id`* |
-| `iped_doc_export` | Baixa o arquivo bruto de um documento para o disco | `source_id`*, `doc_id`*, `dest_dir`* |
-| `iped_thumb_export` | Baixa a thumbnail de um documento para o disco | `source_id`*, `doc_id`*, `dest_dir`* |
+| `iped_item_info` | Propriedades de um item: conjunto curto e útil, campos escolhidos (`fields`) ou todos (`all`) | `source_id*`, `doc_id*`, `fields`, `all` |
+| `iped_item_text` | Texto extraído, em fatias (`next_offset` para continuar) | `source_id*`, `doc_id*`, `offset`, `max_chars` |
+| `iped_item_export` | Salva o arquivo original (`kind=file`) ou a miniatura (`kind=thumb`) com SHA-256 | `source_id*`, `doc_id*`, `kind` |
 
-#### Regex (CPF, CNPJ, URL…)
+#### Regex (CPF, CNPJ, e-mail, URL…)
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_regex_list_types` | Tipos `Regex:*` disponíveis no source (CNPJ, CPF, URL, etc.) | `source_id`*, `sample_size` |
-| `iped_regex_stats` | Matches e valores distintos de um tipo `Regex:*` | `source_id`*, `attribute`* |
-| `iped_regex_top_values` | Top valores mais frequentes de um tipo `Regex:*` | `source_id`*, `attribute`*, `top` |
-| `iped_regex_value_docs` | Docs onde um valor específico de um tipo `Regex:*` aparece | `source_id`*, `attribute`*, `value`*, `limit` |
-| `iped_regex_export_csv` | Exporta a tabela de frequência de um tipo `Regex:*` como CSV | `source_id`*, `attribute`*, `output_dir` |
+| `iped_regex_types` | Tipos `Regex:*` com resultados na fonte, lidos da configuração do próprio caso quando ela está acessível | `source_id*` |
+| `iped_regex_values` | Valores mais frequentes de um tipo, totais e valores distintos; `csv=true` grava a tabela completa | `source_id*`, `attribute*`, `top`, `csv` |
+| `iped_regex_items` | Itens onde um valor aparece | `source_id*`, `attribute*`, `value*`, `limit` |
 
 #### UFED (extração de celular)
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_ufed_device_info` | Device Information do source: tabela nome/valor (IMEI, ICCID, IMSI, MSISDN, Serial, modelo, SO, Apple ID, operadora, etc.) | `source_id`* |
-| `iped_ufed_list_fields` | Referência dos campos `ufed:`: indexados (buscáveis) e não indexados (retornam HTTP 500) | — |
-| `iped_ufed_search` | Busca documentos por atributo `ufed:` (escape `ufed\:` tratado internamente); retorna `id`, `name` e o campo buscado (+ `ufed:EntryValue` quando `attribute` é `EntryName`) | `source_id`*, `attribute`*, `value`, `values`, `extra_filters`, `limit` |
+| `iped_device_info` | Dados do aparelho lidos da tabela "Device Info" (IMEI, ICCID, IMSI, MSISDN, modelo, sistema, contas) | `source_id*` |
+| `iped_ufed_search` | Busca por atributo `ufed:` com um ou vários valores; sem atributo, lista os campos buscáveis | `source_id*`, `attribute`, `value`, `values`, `filters`, `limit` |
 
-#### WhatsApp
+Campos `ufed:` indexados: `EntryName`, `EntryValue`, `EntryCategory`, `Source`, `extractionName`, `Name`, `URL`, `ChangeTime`, `decoding_confidence`, `isrelated`, `fs`, `MD5`, `SHA256`. Não indexados (a busca daria HTTP 500, então a ferramenta recusa antes): `local_path`, `labels`.
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+#### Mensagens (WhatsApp e outros mensageiros)
+
+Funcionam com as mensagens lidas pelo próprio IPED e com as vindas de relatórios UFED, pelos campos comuns `Communication:*`. Números são comparados só pelos dígitos (`+55 (11) 99999-0000` casa `5511999990000@s.whatsapp.net`).
+
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_whatsapp_overview` | Triagem do WhatsApp no source: totais, período, série mensal, conversas distintas e top interlocutores | `source_id`*, `top` |
-| `iped_whatsapp_account` | Conta do dono do WhatsApp: JID, número, nome de exibição e status | `source_id`* |
-| `iped_whatsapp_conversation` | Analisa uma conversa privada: volume total, período, intensidade e divisão enviado/recebido | `source_id`*, `number`*, `granularity` |
-| `iped_whatsapp_conversation_window` | Analisa uma conversa privada numa janela de tempo, segmentada por tipo (texto, áudio, imagem, vídeo, PDF) | `source_id`*, `number`*, `start`*, `end`* |
-| `iped_whatsapp_text_search` | Busca um termo em todas as conversas privadas (corpo da mensagem, transcrição de áudio e texto de PDF) | `source_id`*, `term`*, `top` |
-| `iped_whatsapp_export_conversation` | Exporta as mensagens de uma conversa privada para um JSON local (texto, transcrição de áudio, texto de PDF) | `source_id`*, `number`*, `start`, `end`, `limit`, `output_dir` |
-| `iped_whatsapp_profile_photo` | Baixa a foto de perfil cacheada de um número (dono ou interlocutor) | `source_id`*, `number`*, `dest_dir`* |
-| `iped_whatsapp_reference` | Referência validada de campos, padrões de name, marcadores de tipo e queries canônicas do WhatsApp | — |
+| `iped_chat_overview` | Triagem: conta do dono, totais, período, série por mês e principais conversas | `source_id*`, `top` |
+| `iped_chat_conversation` | Uma conversa: volume, período, enviadas e recebidas; com `start`/`end`, a janela separada por tipo | `source_id*`, `number*`, `granularity`, `start`, `end` |
+| `iped_chat_search` | Um termo no texto das mensagens, nas transcrições de áudio e no texto dos anexos, agrupado por conversa | `source_id*`, `term*`, `top`, `per_chat` |
+| `iped_chat_export` | Grava a conversa em JSON (data, direção, autor, texto, transcrição, anexos) | `source_id*`, `number*`, `start`, `end`, `limit` |
+| `iped_chat_photo` | Salva a foto de perfil de um número, se o caso tiver | `source_id*`, `number*` |
+
+A referência dos campos de mensagem fica no recurso MCP `iped://referencia/mensagens` (não ocupa contexto até ser lida).
 
 #### Marcadores (bookmarks)
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+Com o prefixo da IA configurado (por exemplo `[IA]`), todo marcador criado ganha o prefixo e **só os marcadores da IA aceitam escrita**; os do perito ficam só para leitura.
+
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_bookmarks_list` | Lista os nomes dos bookmarks | `source_id`* |
-| `iped_bookmarks_docs` | Docs de um bookmark (IDs por source, paginado) | `bookmark`*, `source_id`*, `limit`, `offset` |
-| `iped_bookmarks_create` | Cria um bookmark vazio | `name`*, `source_id`* |
-| `iped_bookmarks_add` | Adiciona documentos a um bookmark | `bookmark`*, `docs`*, `source_id`* |
-| `iped_bookmarks_save_search` | Executa uma busca Lucene e salva os resultados num bookmark | `bookmark`*, `query`*, `source_id`*, `limit` |
-| `iped_bookmarks_report` | Amostra de documentos de um bookmark com propriedades-chave | `bookmark`*, `source_id`*, `limit` |
-| `iped_bookmarks_download` | Baixa todos os arquivos de um bookmark para uma pasta local | `bookmark`*, `dest_dir`*, `source_id`* |
-| `iped_bookmarks_download_info` | Exporta todas as informações textuais estruturadas de um bookmark para um arquivo JSON | `bookmark`*, `dest_dir`*, `source_id`* |
-| `iped_bookmarks_create_from_file` | Cria um bookmark a partir de um txt (1 doc ID ou MD5 por linha) | `name`*, `path`*, `source`* |
-| `iped_bookmarks_add_from_file` | Adiciona a um bookmark os docs de um txt | `bookmark`*, `path`*, `source`* |
+| `iped_bookmarks_list` | Marcadores com a quantidade de itens e se são da IA | `source_id*` |
+| `iped_bookmark_items` | Itens de um marcador, paginado; `details=true` traz nome, caminho, tipo e data | `source_id*`, `name*`, `limit`, `offset`, `details` |
+| `iped_bookmark_create` | Cria um marcador da IA, já com itens por ids, por busca (`query`) ou por arquivo txt (id ou MD5 por linha) | `source_id*`, `name*`, `doc_ids`, `query`, `limit`, `ids_file` |
+| `iped_bookmark_add` | Acrescenta itens a um marcador da IA (ids, busca ou arquivo) | `source_id*`, `name*`, `doc_ids`, `query`, `limit`, `ids_file` |
+| `iped_bookmark_export` | Salva os arquivos (`kind=files`) ou as propriedades em JSON (`kind=info`), com manifesto SHA-256 | `source_id*`, `name*`, `kind` |
 
-#### Marcadores: remoção (desligadas por padrão)
+#### Marcadores: alteração (desligadas por padrão)
 
-| Ferramenta | O que faz | Parâmetros (`*` = obrigatório) |
+| Ferramenta | O que faz | Parâmetros |
 |---|---|---|
-| `iped_bookmarks_remove` | Remove documentos de um bookmark | `bookmark`*, `docs`*, `source_id`* |
-| `iped_bookmarks_rename` | Renomeia um bookmark | `old_name`*, `new_name`*, `source_id`* |
-| `iped_bookmarks_delete` | Exclui um bookmark (não os documentos indexados) | `bookmark`*, `source_id`* |
-| `iped_bookmarks_remove_from_file` | Remove de um bookmark os docs de um txt | `bookmark`*, `path`*, `source`* |
-
-Campos `ufed:` indexados: `EntryName`, `EntryValue`, `EntryCategory`, `Source`, `extractionName`, `Name`, `URL`, `ChangeTime`, `decoding_confidence`, `isrelated`, `fs`, `MD5`, `SHA256`. Não indexados (a busca devolve HTTP 500): `local_path`, `labels`.
+| `iped_bookmark_remove` | Tira itens de um marcador da IA (ids ou arquivo) | `source_id*`, `name*`, `doc_ids`, `ids_file` |
+| `iped_bookmark_rename` | Renomeia um marcador da IA | `source_id*`, `name*`, `new_name*` |
+| `iped_bookmark_delete` | Apaga um marcador da IA (não os itens indexados) | `source_id*`, `name*` |
 
 ## A janela do programa
 
@@ -232,51 +226,41 @@ Telas de exemplo da versão 1.4.3 (etapa **Executar**, com o Strata em uso):
 ## Segurança e auditoria
 
 - **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
-- **Ferramentas destrutivas desligadas por padrão**: `bookmarks_remove`, `bookmarks_rename`, `bookmarks_delete` e `bookmarks_remove_from_file`. Criar e acrescentar continuam. O servidor (`python main.py`) só as liga com `IPED_MCP_ALLOW_DESTRUCTIVE=1`; **o launcher e a janela do programa as mantêm sempre desligadas** (remover marcadores se faz no próprio IPED).
+- **Ferramentas destrutivas desligadas por padrão**: `bookmark_remove`, `bookmark_rename` e `bookmark_delete`. Criar e acrescentar continuam. O servidor (`python main.py`) só as liga com `IPED_MCP_ALLOW_DESTRUCTIVE=1`; **o launcher e a janela do programa as mantêm sempre desligadas** (remover marcadores se faz no próprio IPED).
 - **Auditoria em cadeia de hash** (`audit/iped-mcp-audit.jsonl`): uma linha por chamada (ferramenta, argumentos, ok/erro, duração), **sem o conteúdo devolvido**. Confira com `python -m iped_mcp.security` ou `iped-ia-mcp.exe --modo verificar`.
 - Use sempre modelo **local**: o servidor dá acesso a dados de casos.
 
 ### Vários servidores IPED (multi-endpoint)
 
-O MCP aceita **N endpoints IPED** e age como proxy/roteador transparente: para
-o agente continua parecendo um único IPED com um conjunto unificado de
-sources (o endpoint nunca é exposto; erros são centrados em source).
+O MCP junta **N Web APIs do IPED** e as mostra ao modelo como um único conjunto de fontes: o modelo só vê `source_id`, nunca o servidor.
 
 ```
-# múltiplos endpoints (ids únicos):
-IPED_ENDPOINTS=ep1=http://host:1234,ep2=http://host:1235
+# vários servidores (nomes únicos):
+IPED_ENDPOINTS=ep1=http://127.0.0.1:1234,ep2=http://127.0.0.1:1235
 
-# ou um único (id `default`):
-IPED_URL=http://host:1234
+# ou um único:
+IPED_URL=http://127.0.0.1:1234
 ```
 
-- `IPED_ENDPOINTS` e `IPED_URL` juntas → erro explícito no startup.
-- No startup o MCP sonda `GET /sources/` em paralelo em cada endpoint
-  (timeout ~5 s). **Source id duplicado entre endpoints → o MCP não sobe**
-  (source id é globalmente único).
-- Endpoint offline no startup → aviso no log; o MCP sobe e os sources dele
-  simplesmente não aparecem. Todos offline → aviso em destaque; o MCP sobe.
-- Toda busca exige `source_id` → 1 request (roteada por registry em memória,
-  custo zero extra).
-- **Bookmarks são por servidor** (restrição da API do IPED): toda tool
-  `bookmarks_*` recebe `source_id` obrigatório e age apenas no servidor
-  correspondente. Docs de outro servidor → erro.
-
+- `IPED_ENDPOINTS` e `IPED_URL` juntas → erro ao iniciar. Sem nenhuma, usa `http://127.0.0.1:1234`.
+- Ao iniciar e em `list_sources`, o MCP consulta `/sources` de todos os servidores em paralelo. **Id de fonte repetido entre servidores → erro** (o id precisa ser único).
+- Servidor fora do ar → aviso, e as fontes dele somem até ele voltar. Uma fonte que aparece depois (o caso subiu mais tarde) é achada sozinha na primeira vez que for pedida.
+- **Marcadores são por servidor** (é assim na Web API do IPED): toda ferramenta de marcador recebe `source_id` e age só no servidor daquela fonte.
+- Falha de rede e respostas 502/503/504 são repetidas até 3 vezes; consulta recusada (HTTP 500 na busca) volta na hora com uma mensagem que diz o que corrigir.
 
 ### Subir as Web APIs do IPED (launcher)
 
-O launcher (`web-api-launcher.py`) sobe uma instância da IPED Web API para cada
-source de um `multicases.json`, alocando uma porta livre a partir de `1234` e
-encerrando todos os servidores no Ctrl+C. É **recomendado no Windows** (gerencia
-os processos Java via Job Object).
+A janela do programa já faz isto. Para usar à mão:
 
 ```bash
-python web-api-launcher.py --root "C:\caminho\para\iped" --sources "C:\caminho\multicases.json"
+python -m iped_mcp.launch_webapi --root "C:\IPED" --sources multicases.json
 ```
 
-Sem argumentos, usa `./` como root e `./multicases.json`. Detalhes em
-`WEB-API-LAUNCHER.md`.
-
+- `multicases.json` é uma lista `[{"id": "caso1", "path": "C:\\Casos\\caso1"}]` (veja `multicases.json.exemplo`).
+- Para cada caso o lançador sobe um `java -jar lib/iped-webapi.jar` em uma porta livre a partir de `--start-port` (1234), **escutando só em 127.0.0.1** (a Web API do IPED não tem senha; `--host` muda isso) e **espera a rota `/sources` responder** antes de dizer que está pronto.
+- Quando todas respondem, imprime uma linha `IPED-WEBAPI {"source": ..., "url": ..., "pid": ...}` por caso e `IPED-WEBAPI-PRONTO`. Se uma Web API cai depois, aparece `IPED-WEBAPI-CAIU`.
+- Ctrl+C, fechar a janela ou sinal de término encerram todas. No Windows os processos Java ficam num Job Object e morrem junto com o lançador, mesmo numa queda abrupta.
+- Opções: `--ready-timeout` (segundos de espera, padrão 240) e `--java-opt` (repita para passar opções ao Java, ex.: `--java-opt=-Xmx8g`).
 
 ## Outros clientes MCP
 
@@ -312,17 +296,13 @@ As tools acima ficarão disponíveis para o agente.
 
 ### Estrutura do código
 
-- `main.py` — servidor MCP (cria o FastMCP, registra as tools, roda)
-- `src/iped_mcp/client.py` — `IPEDClient` (API REST do IPED, 1 endpoint)
-- `src/iped_mcp/router.py` — `Router` (proxy multi-endpoint: sonda, registry
-  source→endpoint, roteamento, bookmarks por servidor)
-- `src/iped_mcp/core/` — tools de acesso genérico (`tool.py`)
-- `src/iped_mcp/ufed/` — tools de atributos `ufed:` (`tool.py`, `queries.py`)
-- `src/iped_mcp/regex/` — tools de atributos `Regex:*` (`tool.py`, `queries.py`, `scan.py`)
-- `src/iped_mcp/bookmarks/` — tools de bookmarks (`tool.py`, `download.py`, `idsfile.py`)
-- `src/iped_mcp/whatsapp/` — tools de WhatsApp (`tool.py`, `queries.py`, `collect.py`)
-- `tests/` — testes unitários e de integração (integração pula se o IPED estiver fora)
-
+- `main.py` — atalho para `iped_mcp.server` (`uv run main.py`)
+- `src/iped_mcp/server.py` — monta o servidor MCP: ferramentas, prompt `analista_forense`, token, auditoria e política das ferramentas destrutivas
+- `src/iped_mcp/webapi/` — acesso às Web APIs do IPED: cliente assíncrono (`http.py`), registro de fontes de vários servidores (`registry.py`), cache de texto e erros com mensagem pronta
+- `src/iped_mcp/tools/` — ferramentas por assunto: `general.py`, `patterns.py` (Regex), `ufed.py`, `messages.py`, `bookmarks.py`; `context.py` tem o que elas compartilham
+- `src/iped_mcp/launch_webapi.py` — sobe uma Web API do IPED por caso
+- `src/iped_mcp/textmatch.py` e `terms.py` — trechos em volta dos termos e consultas tolerantes a acento
+- `tests/` — testes sem Java nem IPED: `tests/fake_iped.py` imita a Web API em memória
 
 ### Setup
 

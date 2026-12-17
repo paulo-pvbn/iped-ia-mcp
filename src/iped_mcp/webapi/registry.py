@@ -15,7 +15,12 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
-from iped_mcp.webapi.errors import DuplicateSource, ServerUnreachable, UnknownSource, WebApiError
+from iped_mcp.webapi.errors import (
+    DuplicateSource,
+    ServerUnreachable,
+    UnknownSource,
+    WebApiError,
+)
 from iped_mcp.webapi.http import WebApi
 
 DEFAULT_URL = "http://127.0.0.1:1234"

@@ -1,5 +1,6 @@
 import json
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -49,7 +50,7 @@ def make(iped, **kw):
         procs.append(FakeProc(cmd, **k))
         return procs[-1]
 
-    params = dict(spawn=spawn, terminate=lambda p: p.terminate(), check=lambda url: True, is_free=lambda h, p: p != 1235, out=lines.append, ready_timeout=5)
+    params = {"spawn": spawn, "terminate": lambda p: p.terminate(), "check": lambda url: True, "is_free": lambda h, p: p != 1235, "out": lines.append, "ready_timeout": 5}
     params.update(kw)
     return lw.Launcher(root, cases, **params), lines, procs
 
@@ -82,7 +83,7 @@ def test_start_one_jvm_per_case_and_prints_machine_lines(iped):
     assert len(procs) == 2
     cmd = procs[0].cmd
     assert cmd[1:3] == ["-jar", str(iped[0] / "lib" / "iped-webapi.jar")] and "--port=1234" in cmd and "--host=127.0.0.1" in cmd
-    one = json.loads(open(cmd[3].split("=", 1)[1], encoding="utf-8").read())
+    one = json.loads(Path(cmd[3].split("=", 1)[1]).read_text(encoding="utf-8"))
     assert one == [{"id": "caso1", "path": "C:/casos/1"}]
     assert "--port=1236" in procs[1].cmd  # 1235 ocupada
     machine = [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith(lw.LINE + " ")]

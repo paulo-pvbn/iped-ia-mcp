@@ -2,7 +2,7 @@
 
     iped-ia-mcp.exe                 -> assistente: pergunta as pastas e sobe Web APIs + MCP + Open WebUI
     iped-ia-mcp.exe --modo mcp      -> só o servidor MCP (usado internamente)
-    iped-ia-mcp.exe --modo webapi   -> só o web-api-launcher.py (usado internamente)
+    iped-ia-mcp.exe --modo webapi   -> só as Web APIs do IPED, uma por caso (usado internamente)
     iped-ia-mcp.exe --modo verificar [arquivo]   -> confere a cadeia de hash da auditoria
     iped-ia-mcp.exe --selftest      -> confere que tudo foi empacotado (usado no CI)
 """
@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
-import runpy
 import sys
 from pathlib import Path
 
@@ -70,11 +69,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"iped-ia-mcp {VERSION}")
         return 0
     if args.selftest:
-        import main as server  # main.py do repositório (empacotado como módulo)
+        from iped_mcp import launch_webapi, server  # noqa: F401  (o lançador das Web APIs é importável)
 
-        tools = asyncio.run(server.mcp.list_tools())
+        tools = asyncio.run(server.build_server(audit=False).list_tools())
         prompt = HERE / "prompts" / "analista.md"
-        ok = len(tools) >= 30 and prompt.is_file() and (HERE / "web-api-launcher.py").is_file()
+        ok = len(tools) >= 20 and prompt.is_file()
         from iped_mcp import deps, gui, gui_app, progress, ui_theme, widgets, wizard  # noqa: F401  (a janela é importável)
 
         if sys.platform == "win32":
@@ -92,20 +91,18 @@ def main(argv: list[str] | None = None) -> int:
 
         return webui_launcher.install_open_webui()
     if args.modo == "mcp":
-        import main as server
+        from iped_mcp import server
 
-        server.main()
-        return 0
+        return server.main()
     if args.modo == "webapi":
-        for stream in (sys.stdout, sys.stderr):  # no .exe a saída em pipe fica em buffer e a linha "INICIADOS" nunca chega
+        for stream in (sys.stdout, sys.stderr):  # no .exe a saída em pipe fica em buffer e a linha de pronto nunca chega
             try:
                 stream.reconfigure(line_buffering=True, write_through=True)
             except Exception:  # noqa: BLE001
                 pass
-        sys.argv = ["web-api-launcher.py", "--root", args.root or ".", "--sources", args.sources or "multicases.json"]
-        sys.argv += rest
-        runpy.run_path(str(HERE / "web-api-launcher.py"), run_name="__main__")
-        return 0
+        from iped_mcp import launch_webapi
+
+        return launch_webapi.main(["--root", args.root or ".", "--sources", args.sources or "multicases.json", *rest])
     if args.modo == "verificar":
         from iped_mcp.security import SecurityConfig, verify_chain
 

@@ -49,7 +49,7 @@ def test_find_case_app_subfolders_and_parent(tmp_path):
 
 def test_chat_command_ferramentas_e_aviso_de_modelo_grande() -> None:
     cmd = gui.chat_command("C:/iped", "C:/casos", sem_destrutivas=True, modelo="m", ferramentas="search,doc_info,xx")
-    assert cmd[cmd.index("--ferramentas") + 1] == "search,doc_info"
+    assert cmd[cmd.index("--ferramentas") + 1] == "search,item_info"  # nome antigo traduzido
     assert "--ferramentas" not in gui.chat_command("C:/iped", "C:/casos")
     assert "8 GB" in gui.big_model_hint("qwen3:27b-modelo8k")
     assert gui.big_model_hint("qwen3:8b") == "" and gui.big_model_hint("llama3") == ""

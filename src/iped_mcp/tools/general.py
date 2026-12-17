@@ -109,7 +109,7 @@ async def search_terms(
     return out
 
 
-async def item_info(source_id: str, doc_id: int, fields: list[str] | None = None, all: bool = False) -> dict[str, Any]:  # noqa: A002
+async def item_info(source_id: str, doc_id: int, fields: list[str] | None = None, all: bool = False) -> dict[str, Any]:
     client = await ctx.api(source_id)
     item = await client.item(source_id, doc_id)
     props = item["properties"]
@@ -201,7 +201,7 @@ def register(mcp) -> None:
         source_id: SourceId,
         doc_id: DocId,
         fields: Annotated[list[str] | None, Field(description="Property names to return")] = None,
-        all: Annotated[bool, Field(description="Return every property")] = False,  # noqa: A002
+        all: Annotated[bool, Field(description="Return every property")] = False,
     ) -> dict[str, Any]:
         return await item_info(source_id, doc_id, fields, all)
 

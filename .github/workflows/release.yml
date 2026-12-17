@@ -35,7 +35,7 @@ jobs:
           pyinstaller --onefile --noconsole --name iped-ia-mcp --paths src --paths . \
             --collect-all fastmcp --collect-submodules iped_mcp \
             --hidden-import main --hidden-import requests --hidden-import dotenv \
-            --add-data "web-api-launcher.py;." --add-data "prompts;prompts" \
+            --add-data "prompts;prompts" \
             scripts/entry.py
       - name: Teste de fumaça
         shell: pwsh

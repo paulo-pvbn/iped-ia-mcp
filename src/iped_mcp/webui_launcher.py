@@ -28,9 +28,8 @@ from iped_mcp.localnet import open_local
 from iped_mcp.ollama_guard import OllamaGuard
 from iped_mcp.tools_catalog import DEFAULT, build_filter, normalize
 
-ENDPOINT_RE = re.compile(r"^-\s+(?P<id>.+?):\s+(?P<url>https?://\S+?)/?\s+\(PID\s+\d+\)")
-READY_MARK = "SERVIDORES IPED INICIADOS"
-WEBAPI_PORT = 1234  # primeira porta tentada pelo web-api-launcher.py (padrão dele)
+WEBAPI_LINE = "IPED-WEBAPI "  # contrato com iped_mcp.launch_webapi: uma linha JSON por caso pronto
+WEBAPI_PORT = 1234  # primeira porta tentada pelo lançador das Web APIs
 FROZEN = bool(getattr(sys, "frozen", False))
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent.parent))  # onde estão main.py e prompts/
 LOG_PATH = Path(os.environ.get("APPDATA") or Path.home()) / "iped-ia-mcp" / "ultimo-log.txt"
@@ -39,12 +38,18 @@ STATS_PATH = CONFIG_PATH.parent / "uso-contexto.json"  # só números (tokens, v
 
 
 def parse_endpoints(lines: list[str]) -> dict[str, str]:
-    """Extrai ``{id_da_source: url}`` das linhas impressas pelo web-api-launcher.py."""
+    """Extrai ``{id_da_source: url}`` das linhas ``IPED-WEBAPI {json}`` do lançador (iped_mcp.launch_webapi)."""
     found: dict[str, str] = {}
     for line in lines:
-        m = ENDPOINT_RE.match(line.strip())
-        if m:
-            found[m["id"]] = m["url"]
+        text = line.strip()
+        if not text.startswith(WEBAPI_LINE):
+            continue
+        try:
+            info = json.loads(text[len(WEBAPI_LINE) :])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(info, dict) and info.get("source") and str(info.get("url", "")).startswith(("http://", "https://")):
+            found[str(info["source"])] = str(info["url"]).rstrip("/")
     return found
 
 

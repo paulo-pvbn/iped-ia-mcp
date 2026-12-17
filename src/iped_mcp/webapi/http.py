@@ -17,7 +17,12 @@ from urllib.parse import quote
 import httpx2 as httpx
 
 from iped_mcp.lucene import escape_field_colons
-from iped_mcp.webapi.errors import ItemUnavailable, QueryRejected, ServerUnreachable, WebApiError
+from iped_mcp.webapi.errors import (
+    ItemUnavailable,
+    QueryRejected,
+    ServerUnreachable,
+    WebApiError,
+)
 
 RETRY_STATUS = {502, 503, 504}
 _FILENAME = re.compile(r'filename="?([^";]+)"?')

@@ -193,7 +193,8 @@ class Launcher:
         for case, port in zip(cases, ports):
             cid = str(case["id"]).strip()
             one = self._tmp / f"{len(self.running) + 1}.json"
-            one.write_text(json.dumps([case], ensure_ascii=False), encoding="utf-8")
+            # O Java no Windows lê este arquivo em cp1252: acentos vão como \uXXXX para o caminho chegar certo.
+            one.write_text(json.dumps([case], ensure_ascii=True), encoding="ascii")
             cmd = [str(java), *self.java_opts, "-jar", str(jar), f"--sources={one}", f"--host={self.host}", f"--port={port}"]
             self.out(f"Iniciando o caso {cid} na porta {port}…")
             extra = {"start_new_session": True} if os.name != "nt" else {"creationflags": 0x00000200}  # novo grupo
