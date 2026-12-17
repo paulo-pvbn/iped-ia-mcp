@@ -52,6 +52,17 @@ iped-ia-mcp.exe --modo verificar                  # confere a cadeia de hash da 
 python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases.json   # a partir do código
 ```
 
+**O que esperar por tamanho de placa (simulação, não medição):**
+
+| Placa | Modelo sugerido | Contexto confortável | Escrita (tokens/s) | Análise típica* |
+|---|---|---|---|---|
+| 4 GB | Ollama `qwen3:4b` | 8K a 16K | 15 a 30 | ≈ 2 a 5 min |
+| 8 GB | Ollama `qwen3:8b` | até 32K | 25 a 45 | ≈ 1 a 2,5 min |
+| 16 GB | Ollama `qwen3:14b` | 64K a 128K | 20 a 40 | ≈ 1 a 2,5 min |
+| 16 GB + 64 GB RAM | Strata `Qwen4-35B-A3B` Compact | 64K a 128K | ≈ 24 (medido) | ≥ 1 min só de escrita |
+
+\* Análise típica: a IA lê cerca de 40 mil tokens e escreve cerca de 1.500. Os números são **estimativas por faixa**; o único valor medido é o do Strata, numa máquina. Detalhes e explicação no [guia](docs/GUIA-IA.md#simulação-rápida-o-que-esperar-por-tamanho-de-placa).
+
 ## Motor de IA: Strata e Ollama
 
 Ao iniciar o chat, o programa procura o Strata em `http://127.0.0.1:8080` (terminal, `strata launch`) e `http://127.0.0.1:47831` (aplicativo de janela), listando `/v1/models` (3 s cada). O campo **Motor de IA** da etapa **IA** tem três opções:

@@ -76,6 +76,21 @@ Regra prática: **o modelo mais o contexto precisam caber na memória**. Context
 
 Para ver o que o seu computador tem e o que cabe, use o menu **IA → Desempenho e contexto**. Ele mostra a memória, estima o que cabe e recomenda modelo e contexto.
 
+### Simulação rápida: o que esperar por tamanho de placa
+
+> **É uma simulação, não uma medição.** Os valores são estimativas por faixas, feitas a partir do comportamento típico de modelos desse porte; a sua máquina pode ficar acima ou abaixo. **A única medida real aqui** é a do Strata: cerca de 24,5 tokens por segundo de escrita com o `Qwen4-35B-A3B` Compact numa máquina de 16 GB de VRAM e 64 GB de RAM. Para números da sua máquina, use **IA → Desempenho e contexto** e o indicador de velocidade (tok/s) do chat.
+
+| Placa de vídeo | Motor e modelo sugerido | Contexto confortável | Escrita da resposta (tokens/s) | Leitura do material (tokens/s) | Análise típica* |
+|---|---|---|---|---|---|
+| **4 GB** | Ollama, `qwen3:4b` (Leve) | 8K a 16K tokens, poucas ferramentas ligadas | 15 a 30 | 200 a 500 | ≈ 2 a 5 min |
+| **8 GB** | Ollama, `qwen3:8b` (Equilibrado) | até 32K na placa; 128K passa para a RAM e a leitura fica lenta | 25 a 45 | 500 a 1.200 | ≈ 1 a 2,5 min |
+| **16 GB** | Ollama, `qwen3:14b` (Potente) | 64K a 128K | 20 a 40 | 600 a 1.500 | ≈ 1 a 2,5 min |
+| **16 GB + 64 GB de RAM** | Strata, `Qwen4-35B-A3B` Compact | 64K a 128K | ≈ 24 (medido) | não medido | ≥ 1 min só de escrita, mais a leitura |
+
+\* *Uma análise típica = a IA lê cerca de **40 mil tokens** (resultados de várias buscas no IPED, ou uns 30 mil palavras) e escreve cerca de **1.500 tokens** (uma resposta de uma página). O tempo é leitura + escrita. Perguntas curtas levam bem menos; investigações com muitas buscas, mais.*
+
+Dicas: com pouca memória, **menos ferramentas ligadas** e **contexto menor** deixam tudo mais rápido; modelo grande demais para a placa vai para a RAM e fica muito mais lento.
+
 ## 6. Contexto: quanto configurar
 
 - **Strata:** escolha na tela Modelos, **64K** no mínimo e **128K** se couber. O Strata **recusa** pedidos maiores que o contexto escolhido. O programa percebe a recusa e refaz o pedido com menos texto antigo, então a conversa continua.
