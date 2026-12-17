@@ -118,7 +118,7 @@ O caminho que recomendamos, na ordem em que você vai usá-lo. Cada passo aponta
 
 **5. Converse com o caso** no Open WebUI, com o modelo **Analista IPED** já configurado: veja [Chat no Open WebUI](#chat-no-open-webui) e as [ferramentas do IPED](#ferramentas-do-iped-comandos).
 
-**6. Se algo não sair como esperado**, consulte no guia: [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) (fechar o Ollama, configuração do Windows e da placa, SSD), os [parâmetros do modelo](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p), o [contexto](docs/GUIA-IA.md#6-contexto-quanto-configurar) e [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado).
+**6. Se algo não sair como esperado**, consulte no guia: [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) (fechar o Ollama, configuração do Windows e da placa, SSD), os [parâmetros do modelo](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p), o [contexto](docs/GUIA-IA.md#6-contexto-quanto-configurar) [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado) e as [perguntas frequentes](docs/GUIA-IA.md#perguntas-frequentes) (IA em loop, pensando sem fim, resposta rasa, contexto estourado).
 
 > **Fase de testes.** Cada placa de vídeo se comporta de um jeito: o tamanho do contexto, a versão do modelo e a eficiência da GPU mudam o resultado. Podem ser necessários testes e ajustes de parâmetros na sua placa. Ajude contando o que funcionou na seção [Colabore](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta).
 
