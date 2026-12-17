@@ -1,4 +1,4 @@
-"""Segurança e rastreabilidade do MCP (acréscimos do fork; não altera as tools originais).
+"""Segurança e rastreabilidade do MCP.
 
 - Token opcional (``IPED_MCP_TOKEN``): o cliente envia ``Authorization: Bearer <token>``.
 - Escuta só em loopback por padrão; fora dele exige token (``IPED_MCP_HOST``).
@@ -25,13 +25,8 @@ from typing import Any
 from fastmcp.server.middleware import Middleware
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-# Tools que mudam o que o analista já organizou no caso (README: remove/rename/delete).
-DESTRUCTIVE_TOOLS = (
-    "bookmarks_remove",
-    "bookmarks_rename",
-    "bookmarks_delete",
-    "bookmarks_remove_from_file",
-)
+# Ferramentas que mudam o que o perito já organizou no caso (tirar itens, renomear, apagar marcador).
+DESTRUCTIVE_TOOLS = ("bookmark_remove", "bookmark_rename", "bookmark_delete")
 GENESIS = "0" * 64
 MAX_ARG_CHARS = 2000
 

@@ -243,7 +243,7 @@ Causas conhecidas e o que fazer, nesta ordem:
 - Campos com `:` no nome (por exemplo `audio:transcription`) davam HTTP 500; o programa já escapa os `:` nas buscas (versão 1.4.1 em diante).
 
 **8. A IA não acha algo que eu sei que existe.** [estimativa]
-- A busca do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Peça para a IA tentar variações ou use a ferramenta `topic_search`, em que o próprio modelo escolhe os termos.
+- A busca do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Peça para a IA tentar variações ou use a ferramenta `search_terms`, em que o próprio modelo escolhe os termos.
 - Confirme que o recurso existe no caso: transcrição de áudio e reconhecimento facial vêm **desligados por padrão** no IPED.
 
 **9. Quero comparar valores diferentes.** Mude um por vez, repita a mesma pergunta num caso de treino e compare. Se funcionou melhor na sua placa, conte em uma issue (seção 11).

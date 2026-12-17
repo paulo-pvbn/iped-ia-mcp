@@ -1,49 +1,50 @@
 """Catálogo das ferramentas do IPED e filtro que o Open WebUI usa para mostrá-las ao modelo.
 
-Cada ferramenta ocupa contexto do modelo (a lista inteira passa de 9 mil tokens). Modelos locais pequenos
+Cada ferramenta ocupa contexto do modelo (a lista inteira passa de 4 mil tokens). Modelos locais pequenos
 funcionam melhor com poucas: a janela do programa deixa o usuário ligar/desligar cada uma.
 O Open WebUI compara o filtro com o FIM do nome da ferramenta (sufixo); `build_filter` cuida das ambiguidades.
 """
 
 from __future__ import annotations
 
-# (nome, grupo, tokens aproximados, descrição curta, ligada por padrão)
+# (nome, grupo, tokens aproximados, descrição curta, ligada por padrão). Tokens medidos no esquema de cada ferramenta.
 CATALOG: tuple[tuple[str, str, int, str, bool], ...] = (
-    ("list_sources", "Geral", 95, "Lista as fontes (celular, nuvem, computador) do caso", True),
-    ("search", "Geral", 560, "Busca Lucene livre (contagem, IDs e trecho dos primeiros resultados)", True),
-    ("topic_search", "Geral", 600, "Busca vários termos escolhidos pelo modelo, com contagem por termo", True),
-    ("doc_info", "Geral", 323, "Propriedades de um item", True),
-    ("doc_text", "Geral", 303, "Texto extraído de um item", True),
-    ("get_document", "Geral", 157, "Todas as propriedades de um item", False),
-    ("doc_export", "Geral", 251, "Salva o arquivo bruto de um item em disco", False),
-    ("thumb_export", "Geral", 244, "Salva a miniatura de um item em disco", False),
-    ("regex_list_types", "Regex", 290, "Tipos Regex:* disponíveis (CPF, CNPJ, URL…)", False),
-    ("regex_stats", "Regex", 219, "Totais de um tipo Regex:*", False),
-    ("regex_top_values", "Regex", 290, "Valores mais frequentes de um tipo", False),
-    ("regex_value_docs", "Regex", 273, "Itens onde um valor aparece", False),
-    ("regex_export_csv", "Regex", 373, "Exporta a tabela de frequência em CSV", False),
-    ("ufed_device_info", "UFED", 164, "Dados do aparelho (IMEI, modelo…)", False),
-    ("ufed_list_fields", "UFED", 91, "Campos ufed: buscáveis", False),
-    ("ufed_search", "UFED", 481, "Busca por atributo ufed:", False),
-    ("whatsapp_overview", "WhatsApp", 291, "Triagem: totais, período, principais conversas", True),
-    ("whatsapp_account", "WhatsApp", 148, "Conta do dono do WhatsApp", True),
-    ("whatsapp_conversation", "WhatsApp", 301, "Análise de uma conversa privada", True),
-    ("whatsapp_text_search", "WhatsApp", 311, "Busca um termo em todas as conversas", True),
-    ("whatsapp_reference", "WhatsApp", 140, "Campos e consultas canônicas do WhatsApp", False),
-    ("whatsapp_conversation_window", "WhatsApp", 285, "Conversa dentro de uma janela de tempo", False),
-    ("whatsapp_export_conversation", "WhatsApp", 505, "Exporta uma conversa em JSON", False),
-    ("whatsapp_profile_photo", "WhatsApp", 294, "Baixa a foto de perfil", False),
-    ("bookmarks_list", "Marcadores", 112, "Lista os marcadores", True),
-    ("bookmarks_create", "Marcadores", 172, "Cria um marcador novo (com o prefixo da IA)", True),
-    ("bookmarks_add", "Marcadores", 246, "Acrescenta itens a um marcador", True),
-    ("bookmarks_docs", "Marcadores", 317, "Itens de um marcador", False),
-    ("bookmarks_report", "Marcadores", 245, "Amostra de itens de um marcador", False),
-    ("bookmarks_save_search", "Marcadores", 314, "Salva o resultado de uma busca num marcador", False),
-    ("bookmarks_add_from_file", "Marcadores", 242, "Acrescenta itens de um arquivo txt", False),
-    ("bookmarks_create_from_file", "Marcadores", 264, "Cria marcador a partir de um arquivo txt", False),
-    ("bookmarks_download", "Marcadores", 255, "Baixa os arquivos de um marcador", False),
-    ("bookmarks_download_info", "Marcadores", 308, "Exporta informações de um marcador em JSON", False),
+    ("list_sources", "Geral", 100, "Lista as fontes (celular, nuvem, computador) do caso", True),
+    ("search", "Geral", 270, "Busca Lucene (contagem, IDs e trecho dos primeiros resultados)", True),
+    ("search_terms", "Geral", 280, "Busca vários termos de uma vez, com contagem por termo", True),
+    ("item_info", "Geral", 210, "Propriedades de um item", True),
+    ("item_text", "Geral", 200, "Texto extraído de um item, em fatias", True),
+    ("item_export", "Geral", 185, "Salva o arquivo original ou a miniatura de um item", False),
+    ("regex_types", "Regex", 130, "Tipos Regex:* com resultados (CPF, CNPJ, e-mail…)", False),
+    ("regex_values", "Regex", 190, "Valores mais frequentes de um tipo (e CSV)", False),
+    ("regex_items", "Regex", 175, "Itens onde um valor aparece", False),
+    ("device_info", "UFED", 130, "Dados do aparelho (IMEI, modelo…)", False),
+    ("ufed_search", "UFED", 280, "Busca por atributo ufed:", False),
+    ("chat_overview", "Mensagens", 165, "Triagem: dono, totais, período, principais conversas", True),
+    ("chat_conversation", "Mensagens", 270, "Uma conversa: volume, período, janela de tempo", True),
+    ("chat_search", "Mensagens", 225, "Busca um termo em mensagens, áudios e anexos", True),
+    ("chat_export", "Mensagens", 280, "Exporta uma conversa em JSON", False),
+    ("chat_photo", "Mensagens", 170, "Salva a foto de perfil de um número", False),
+    ("bookmarks_list", "Marcadores", 135, "Lista os marcadores", True),
+    ("bookmark_items", "Marcadores", 235, "Itens de um marcador", True),
+    ("bookmark_create", "Marcadores", 320, "Cria um marcador da IA (com itens, busca ou arquivo)", True),
+    ("bookmark_add", "Marcadores", 325, "Acrescenta itens a um marcador da IA", True),
+    ("bookmark_export", "Marcadores", 220, "Exporta arquivos ou propriedades de um marcador", False),
 )
+
+# Nomes da versão anterior das ferramentas → nomes atuais (configurações salvas continuam valendo).
+LEGACY: dict[str, str] = {
+    "topic_search": "search_terms", "doc_info": "item_info", "get_document": "item_info", "doc_text": "item_text",
+    "doc_export": "item_export", "thumb_export": "item_export", "regex_list_types": "regex_types",
+    "regex_stats": "regex_values", "regex_top_values": "regex_values", "regex_export_csv": "regex_values",
+    "regex_value_docs": "regex_items", "ufed_device_info": "device_info", "ufed_list_fields": "ufed_search",
+    "whatsapp_overview": "chat_overview", "whatsapp_account": "chat_overview", "whatsapp_conversation": "chat_conversation",
+    "whatsapp_conversation_window": "chat_conversation", "whatsapp_text_search": "chat_search",
+    "whatsapp_export_conversation": "chat_export", "whatsapp_profile_photo": "chat_photo", "whatsapp_reference": "chat_overview",
+    "bookmarks_docs": "bookmark_items", "bookmarks_report": "bookmark_items", "bookmarks_create": "bookmark_create",
+    "bookmarks_create_from_file": "bookmark_create", "bookmarks_add": "bookmark_add", "bookmarks_add_from_file": "bookmark_add",
+    "bookmarks_save_search": "bookmark_add", "bookmarks_download": "bookmark_export", "bookmarks_download_info": "bookmark_export",
+}  # fmt: skip
 
 NAMES = tuple(c[0] for c in CATALOG)
 DEFAULT = tuple(c[0] for c in CATALOG if c[4])
@@ -52,9 +53,9 @@ TOKEN_WARN = 7000
 
 
 def normalize(selected: object) -> list[str]:
-    """Aceita lista ou texto 'a,b,c'; descarta nomes desconhecidos, sem repetir, na ordem do catálogo."""
+    """Aceita lista ou texto 'a,b,c'; traduz nomes antigos, descarta desconhecidos, sem repetir, na ordem do catálogo."""
     items = selected.split(",") if isinstance(selected, str) else list(selected or [])
-    wanted = {str(i).strip() for i in items}
+    wanted = {LEGACY.get(str(i).strip(), str(i).strip()) for i in items}
     return [n for n in NAMES if n in wanted]
 
 

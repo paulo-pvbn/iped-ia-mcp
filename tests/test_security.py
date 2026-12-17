@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from fastmcp import Client, FastMCP
 
-from iped_mcp.bookmarks import register as register_bookmarks
 from iped_mcp.security import (
     DESTRUCTIVE_TOOLS,
     AuditLog,
@@ -18,6 +17,8 @@ from iped_mcp.security import (
     build_auth,
     verify_chain,
 )
+from iped_mcp.tools.bookmarks import DESTRUCTIVE
+from iped_mcp.tools.bookmarks import register as register_bookmarks
 
 
 def names(server: FastMCP) -> set[str]:
@@ -47,6 +48,10 @@ def test_auth_only_with_token():
     assert build_auth("segredo") is not None
 
 
+def test_destructive_list_matches_bookmark_module():
+    assert set(DESTRUCTIVE_TOOLS) == set(DESTRUCTIVE)
+
+
 def test_destructive_bookmark_tools_off_by_default():
     server = FastMCP("t")
     register_bookmarks(server)
@@ -54,7 +59,7 @@ def test_destructive_bookmark_tools_off_by_default():
     apply_tool_policy(server, allow_destructive=False)
     left = names(server)
     assert not set(DESTRUCTIVE_TOOLS) & left
-    assert {"bookmarks_create", "bookmarks_add", "bookmarks_list"} <= left  # criar/acrescentar continua
+    assert {"bookmark_create", "bookmark_add", "bookmarks_list"} <= left  # criar/acrescentar continua
 
     other = FastMCP("t2")
     register_bookmarks(other)
@@ -105,7 +110,7 @@ def test_main_registers_prompt_and_disables_destructive_tools():
     import main
 
     tools = names(main.mcp)
-    assert not set(DESTRUCTIVE_TOOLS) & tools and "bookmarks_create" in tools
+    assert not set(DESTRUCTIVE_TOOLS) & tools and "bookmark_create" in tools
     assert (Path(main.__file__).parent / "prompts" / "analista.md").is_file()
 
     async def prompts():

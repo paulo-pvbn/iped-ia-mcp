@@ -5,14 +5,13 @@ from pathlib import Path
 
 from iped_mcp import webui_launcher as launcher
 
-OUTPUT = """[INICIANDO] source=src1 porta=1234
-[INICIANDO] source=caso dois porta=1235
-
-=== SERVIDORES IPED INICIADOS ===
-- src1: http://127.0.0.1:1234/  (PID 4321)
-- caso dois: http://127.0.0.1:1235/  (PID 4322)
-
-Pressione Ctrl+C para encerrar todos os servidores.
+OUTPUT = """Iniciando o caso src1 na porta 1234…
+Iniciando o caso caso dois na porta 1235…
+Caso src1 respondendo em http://127.0.0.1:1234
+IPED-WEBAPI {"source": "src1", "url": "http://127.0.0.1:1234/", "pid": 4321}
+IPED-WEBAPI {"source": "caso dois", "url": "http://127.0.0.1:1235", "pid": 4322}
+IPED-WEBAPI-PRONTO
+Pressione Ctrl+C para encerrar todas as Web APIs.
 """
 
 
@@ -23,7 +22,7 @@ def test_parse_endpoints_reads_launcher_output():
 
 
 def test_parse_ignores_noise():
-    assert launcher.parse_endpoints(["ERRO: algo", "- sem url"]) == {}
+    assert launcher.parse_endpoints(["ERRO: algo", "- sem url", "IPED-WEBAPI {quebrado", 'IPED-WEBAPI {"source": "x", "url": "ftp://y"}']) == {}
 
 
 def test_sources_from_cases_dir(tmp_path):
@@ -57,8 +56,32 @@ def test_source_json_is_ascii_even_with_accents(tmp_path):
     text = json.dumps([{"id": "x", "path": "D:\\Pasta Exemplo\\Relatório"}], ensure_ascii=True)
     assert text.isascii() and "\\u00f3" in text
     assert json.loads(text)[0]["path"] == "D:\\Pasta Exemplo\\Relatório"
-    src = Path(__file__).resolve().parent.parent / "web-api-launcher.py"
-    assert "ensure_ascii=True" in src.read_text(encoding="utf-8")
+    from iped_mcp import launch_webapi
+
+    root = tmp_path / "IPED"
+    (root / "jre" / "bin").mkdir(parents=True)
+    (root / "lib").mkdir()
+    for p in (root / "jre" / "bin" / "java", root / "jre" / "bin" / "java.exe", root / "lib" / "iped-webapi.jar"):
+        p.write_text("")
+    cases = tmp_path / "m.json"
+    cases.write_text(json.dumps([{"id": "x", "path": "D:\\Pasta Exemplo\\Relatório"}], ensure_ascii=False), encoding="utf-8")
+    cmds = []
+
+    class P:
+        pid, _handle = 1, 0
+
+        def poll(self):
+            return None
+
+    def spawn(cmd, **_k):
+        cmds.append(cmd)
+        return P()
+
+    lw = launch_webapi.Launcher(root, cases, spawn=spawn, check=lambda _u: True, is_free=lambda *_a: True, out=lambda _s: None, terminate=lambda _p: None)
+    lw.start()
+    written = Path(cmds[0][3].split("=", 1)[1]).read_bytes()
+    assert written.isascii() and json.loads(written)[0]["path"] == "D:\\Pasta Exemplo\\Relatório"
+    lw._tmp and __import__("shutil").rmtree(lw._tmp, ignore_errors=True)
 
 
 def test_cases_found_up_to_three_levels_and_ids_without_accents(tmp_path):
@@ -211,7 +234,7 @@ def test_provision_open_webui_against_fake_server():
     assert model["params"]["temperature"] == 0.6 and model["params"]["top_p"] == 0.95 and model["params"]["top_k"] == 20 and model["params"]["keep_alive"] == "30m"
     assert model["meta"]["capabilities"]["builtin_tools"] is False
     flt = conn["config"]["function_name_filter_list"].split(",")
-    assert "list_sources" in flt and "!bookmarks_save_search" in flt
+    assert "list_sources" in flt and "!ufed_search" in flt  # "search" casaria ufed_search pelo sufixo
     assert not any("remove" in f or "rename" in f or "delete" in f for f in flt)
     assert posts["/api/v1/configs/models"][2]["DEFAULT_MODELS"] == "analista-iped"
     oll = posts["/ollama/config/update"][2]  # Open WebUI passa a falar com o Ollama pela guarda de contexto
@@ -258,7 +281,7 @@ def test_catalog_matches_server_and_filter_is_exact() -> None:
         assert _effective(tc.build_filter(pick, names), names) == set(pick)
     assert _effective(tc.build_filter([], names), names) == set()
     assert tc.tokens(tc.NAMES) > tc.tokens(tc.DEFAULT) > 0
-    assert tc.normalize("search, doc_info ,inexistente,search") == ["search", "doc_info"]
+    assert tc.normalize("search, doc_info ,inexistente,search") == ["search", "item_info"]  # nome antigo traduzido
 
 
 def test_finish_open_webui_waits_for_existing_instance(monkeypatch) -> None:
@@ -296,18 +319,18 @@ def test_text_chars_scale_with_context(monkeypatch) -> None:
 
     assert wl.text_chars_for(16384) == 3000 and wl.text_chars_for(32768) == 6500
     assert wl.text_chars_for(1024) == 1500 and wl.text_chars_for(1_000_000) == 20000
+    import asyncio
+
+    from iped_mcp.tools import context, general
+
+    async def fake_read(source_id, doc_id):
+        return "x" * 50_000, False
+
+    monkeypatch.setattr(context, "read_text", fake_read)
     monkeypatch.setenv("IPED_MCP_TEXT_CHARS", "3000")
-    from iped_mcp.core import tool
-
-    importlib.reload(tool)
-    try:
-        import inspect
-
-        assert inspect.signature(tool.doc_text).parameters["max_chars"].default == 3000
-    finally:
-        monkeypatch.delenv("IPED_MCP_TEXT_CHARS")
-        importlib.reload(tool)
-    assert inspect.signature(tool.doc_text).parameters["max_chars"].default == 20000
+    assert len(asyncio.run(general.item_text("S", 1))["text"]) == 3000  # o launcher define o tamanho da fatia
+    monkeypatch.delenv("IPED_MCP_TEXT_CHARS")
+    assert len(asyncio.run(general.item_text("S", 1))["text"]) == 4000
 
 
 def test_user_prompt_file_has_priority(tmp_path, monkeypatch):
