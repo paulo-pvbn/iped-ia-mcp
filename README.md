@@ -393,4 +393,6 @@ Nunca publique dados de casos, nomes de investigados nem trechos de provas em is
 
 ## Licença
 
-O projeto está sob a [licença MIT](LICENSE). As versões até a 1.4.3 seguem com o aviso de licença com que foram publicadas.
+Copyright (C) 2026 paulo-pvbn.
+
+O projeto está sob a [GNU General Public License versão 3](LICENSE) (GPL-3.0), a mesma licença do IPED. Você pode usar, estudar, modificar e redistribuir o programa; quem distribuir uma versão modificada precisa mantê-la aberta sob a mesma licença. O programa é oferecido sem garantia. As versões até a 1.4.3 seguem com o aviso de licença com que foram publicadas.

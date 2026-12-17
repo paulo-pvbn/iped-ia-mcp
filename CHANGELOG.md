@@ -9,7 +9,8 @@ caminho (o chat pelo Open WebUI, o motor local Strata ou Ollama, a guarda de con
 a janela pensada para quem não é programador) e o que chega agora (servidor e ferramentas
 refeitos, acesso assíncrono, lançador novo), o resultado é um programa diferente tanto do projeto
 que inspirou a ideia quanto das versões anteriores deste repositório. A partir desta versão o
-projeto inteiro fica sob a [licença MIT](LICENSE).
+projeto inteiro fica sob a [licença GPL-3.0](LICENSE), a mesma do IPED: qualquer pessoa pode usar,
+estudar, modificar e redistribuir, desde que as versões modificadas também sigam abertas sob a GPL.
 
 A ideia de conversar com o IPED por MCP veio do projeto
 [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, a quem fica o crédito. A partir da 2.0.0 todo o código foi escrito do zero: nenhum
