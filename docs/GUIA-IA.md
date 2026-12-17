@@ -6,6 +6,7 @@ Este guia é para quem **não é da área de informática**. Em poucas páginas 
 
 ## 1. O que é cada coisa
 
+- **IPED**: o programa que processa e indexa o caso ([código](https://github.com/sepinf-inc/IPED) e [manual](https://github.com/sepinf-inc/IPED/wiki)). Este projeto só conversa com o que o IPED já indexou; transcrição de áudio, reconhecimento facial, categorias e marcadores são recursos do próprio IPED (veja a seção "O IPED e seus recursos" do README).
 - **Motor de IA**: o programa que "roda" o modelo. Aqui há dois: **Strata** (prioritário) e **Ollama** (alternativa).
 - **Modelo**: o "cérebro" que responde. Modelos maiores raciocinam melhor, mas pedem mais memória e demoram mais.
 - **Contexto (em tokens)**: o tamanho da "memória de curto prazo" da conversa. Um token é um pedaço de palavra; 1.000 tokens são cerca de 700 palavras. Pergunta, instruções, resultados das buscas no IPED e resposta ocupam esse espaço. **Se o contexto for pequeno, a IA esquece o começo da conversa** ou o motor recusa o pedido.

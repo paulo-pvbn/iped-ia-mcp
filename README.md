@@ -16,19 +16,20 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 ## Sumário
 
 1. [Como funciona](#como-funciona)
-2. [Começando](#começando)
-3. [Passo a passo com o Strata](#passo-a-passo-com-o-strata)
-4. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
-5. [Chat no Open WebUI](#chat-no-open-webui)
-6. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
-7. [A janela do programa](#a-janela-do-programa)
-8. [Segurança e auditoria](#segurança-e-auditoria)
-9. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
-10. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
-11. [Desenvolvimento](#desenvolvimento)
-12. [Origem e histórico do fork](#origem-e-histórico-do-fork)
-13. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
-14. [Licença](#licença)
+2. [O IPED e seus recursos](#o-iped-e-seus-recursos)
+3. [Começando](#começando)
+4. [Passo a passo com o Strata](#passo-a-passo-com-o-strata)
+5. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
+6. [Chat no Open WebUI](#chat-no-open-webui)
+7. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
+8. [A janela do programa](#a-janela-do-programa)
+9. [Segurança e auditoria](#segurança-e-auditoria)
+10. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
+11. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
+12. [Desenvolvimento](#desenvolvimento)
+13. [Origem e histórico do fork](#origem-e-histórico-do-fork)
+14. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
+15. [Licença](#licença)
 
 ## Como funciona
 
@@ -44,6 +45,29 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 - O **servidor MCP** (`http://127.0.0.1:8000/mcp`) traduz as ferramentas (buscar, ler, WhatsApp, marcadores…) em chamadas à Web API. **Ele não chama nenhuma IA**: quem conversa com o modelo é o Open WebUI.
 - A **guarda de contexto** fica entre o Open WebUI e o motor de IA e evita que a conversa estoure a janela do modelo.
 - O **Open WebUI** é a tela de conversa. O programa o configura sozinho, com o modelo **Analista IPED** e as ferramentas já ligadas.
+
+## O IPED e seus recursos
+
+O **IPED** é o software livre (GPL-3.0) de processamento e análise de evidências digitais desenvolvido por peritos da Polícia Federal desde 2012. Este projeto **não substitui nem altera o IPED**: usa a Web API que ele já oferece para consultar o que ele indexou.
+
+- **Código e downloads:** [github.com/sepinf-inc/IPED](https://github.com/sepinf-inc/IPED)
+- **Manual e documentação:** [wiki do IPED](https://github.com/sepinf-inc/IPED/wiki), em especial o [Manual do Usuário](https://github.com/sepinf-inc/IPED/wiki/User-Manual) e a página da [Web API](https://github.com/sepinf-inc/IPED/wiki/Web-API)
+
+O que o IPED já faz sozinho, e que aparece nas buscas e nos metadados que as ferramentas deste projeto leem (o que existe em cada caso depende das opções ligadas no processamento):
+
+| Recurso do IPED | O que entrega ao caso |
+|---|---|
+| **Indexação e busca** (Lucene) | Busca por nome e conteúdo, com campos, faixas e curingas |
+| **Categorias** | Árvore de categorias (documentos, imagens, áudios, conversas, e-mails…) para filtrar |
+| **Marcadores** | Agrupar itens e acompanhar o que já foi analisado, também visíveis na interface do IPED |
+| **Hashes** | md5, sha-1 e sha-256, para localizar arquivos idênticos |
+| **Expressões regulares** | Extração de e-mails, URLs, IPs, telefones, carteiras de criptomoedas, entre outros (`Regex:*`) |
+| **OCR** | Texto de imagens e PDFs digitalizados |
+| **Transcrição de áudio** | Local ou por serviço de nuvem (Vosk, Whisper e outros); **vem desligada por padrão**; o texto fica em `audio:transcription` |
+| **Reconhecimento facial e estimativa de idade** | Detecção de rostos no processamento; **desligados por padrão** |
+| **Conversas** | WhatsApp, Telegram e relatórios UFED, com remetente, destinatário, data e mensagem |
+
+Por isso, este projeto não apresenta "IA no IPED": a novidade é **conversar com o caso já indexado**, com a IA decidindo quais buscas fazer. Para ligar ou ajustar qualquer recurso acima, use o IPED (veja a wiki dele); o iped-ia-mcp só lê o resultado.
 
 ## Começando
 
