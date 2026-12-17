@@ -9,7 +9,7 @@ Por baixo há um servidor **MCP** (FastMCP) com **24 ferramentas** que consultam
 
 > **Versão experimental.** O chat foi validado apenas com um modelo (Qwen4-35B-A3B no Strata) e um computador; as opções de indexação não foram testadas contra o IPED real, e a instalação automática do Ollama e os links de download não foram testados em um Windows real. Use com dados fictícios ou de treinamento até que seja validado para o seu caso.
 
-> **O que é novo aqui.** O IPED já tem recursos próprios de IA, como transcrição de áudio e reconhecimento facial. Este projeto não leva IA ao IPED: ele permite **conversar com o caso já indexado**. A ideia de ligar o IPED a um modelo por MCP veio do projeto de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)); desde a versão 2.0.0 todo o código deste repositório foi reescrito do zero (veja o [histórico de mudanças](CHANGELOG.md)).
+> **O que é novo aqui.** O IPED já tem recursos próprios de IA, como transcrição de áudio e reconhecimento facial. Este projeto não leva IA ao IPED: ele permite **conversar com o caso já indexado**. A ideia de ligar o IPED a um modelo por MCP veio do projeto de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)). A versão 2.0.0 é uma nova geração do programa, reescrita e redesenhada por dentro (veja o [histórico de mudanças](CHANGELOG.md)).
 
 Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
 
@@ -377,7 +377,7 @@ Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_them
 ## Origem e histórico do fork
 
 - **Origem**: o projeto começou como fork de [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, que teve a ideia de expor a Web API do IPED a modelos de linguagem por MCP. As versões até a 1.4.3 usavam o servidor e as ferramentas dele, com o chat, o motor de IA local, a segurança e a janela acrescentados aqui.
-- **Reescrita (2.0.0)**: o código foi **completamente reescrito** para melhorar a estrutura, os comandos e o desempenho. O servidor, as ferramentas, o acesso à Web API e o lançador foram escritos do zero a partir de uma especificação em palavras e da documentação e do código público do IPED, sem consultar o código original. Desde então todo o código é deste projeto. Detalhes no [CHANGELOG](CHANGELOG.md).
+- **2.0.0, nova geração**: o programa foi completamente reescrito e redesenhado, ainda em Python: servidor e ferramentas novos, acesso assíncrono à Web API, contexto com cache e um lançador novo das Web APIs. Detalhes no [CHANGELOG](CHANGELOG.md).
 - **Versões**: a janela da 0.6.x continua na release `v0.6.0` e na branch `estavel-v0.6`. Em 1.0 veio o assistente em etapas; em 1.1 o programa passou a rodar sem janela de terminal; em 1.3 o motor ficou só no Ollama com instalação automática; em **1.4** o **Strata** virou o motor prioritário, com o Ollama como alternativa. Cada versão tem notas na aba Releases.
 
 ## Colabore: testadores, colaboradores e quem quer melhorar a ferramenta
@@ -393,4 +393,4 @@ Nunca publique dados de casos, nomes de investigados nem trechos de provas em is
 
 ## Licença
 
-Desde a versão 2.0.0 todo o código está sob a [licença MIT](LICENSE). As versões até a 1.4.3 continham código derivado de [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp) e seguem com o aviso de licença parcial com que foram publicadas.
+O projeto está sob a [licença MIT](LICENSE). As versões até a 1.4.3 seguem com o aviso de licença com que foram publicadas.

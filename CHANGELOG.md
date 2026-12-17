@@ -1,22 +1,32 @@
 # Histórico de mudanças
 
-## 2.0.0 — reescrita completa (versão a confirmar)
+## 2.0.0 — uma nova geração
 
-**O código foi totalmente reescrito.** A partir desta versão, nenhum arquivo vindo do projeto
-original ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio) faz parte do
-programa: o servidor MCP, as ferramentas, o acesso à Web API do IPED e o lançador das Web APIs
-foram escritos do zero, com outra estrutura, outros comandos e técnicas mais novas. A reescrita
-partiu de uma especificação em palavras do que cada ferramenta deve fazer e da documentação e do
-código público do IPED (sepinf-inc/IPED), sem consultar o código do projeto original. Com isso o
-repositório inteiro passa a ser deste projeto, com todos os direitos autorais, e fica sob a
-licença MIT. A ideia de conversar com o IPED por MCP veio do projeto do Caio, que segue creditado.
-As versões até a 1.4.3 continuam como foram publicadas, com o aviso de licença parcial delas.
+A 2.0.0 é um divisor de águas. O programa foi **completamente reescrito e redesenhado por
+dentro**: continua em Python e continua conversando com o IPED pela Web API, mas a estrutura, os
+comandos e a forma de cuidar do contexto do modelo são novos. Somando o que mudou ao longo do
+caminho (o chat pelo Open WebUI, o motor local Strata ou Ollama, a guarda de contexto com cache,
+a janela pensada para quem não é programador) e o que chega agora (servidor e ferramentas
+refeitos, acesso assíncrono, lançador novo), o resultado é um programa diferente tanto do projeto
+que inspirou a ideia quanto das versões anteriores deste repositório. A partir desta versão o
+projeto inteiro fica sob a [licença MIT](LICENSE).
+
+A ideia de conversar com o IPED por MCP veio do projeto
+[`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, a quem fica o crédito.
+
+### Contexto com cache: o modelo gasta menos para saber mais
+
+- A guarda de contexto conta os tokens de cada mensagem uma vez só e guarda o resultado; encaixar
+  uma conversa longa na janela do modelo ficou dezenas de vezes mais rápido.
+- O texto dos itens fica num cache com teto de memória, e as propriedades vêm em lote quando o
+  IPED oferece isso, então perguntas seguidas sobre os mesmos itens não repetem o trabalho.
+- As ferramentas foram enxugadas: a lista inteira caiu de mais de 9 mil para cerca de 4.500
+  tokens, sobrando mais janela para as provas e para a resposta.
 
 ### Ferramentas: 38 → 24, com nomes novos
 
-Menos ferramentas, cada uma com um verbo claro e descrição curta: a lista inteira caiu de mais de
-9 mil para cerca de 4.500 tokens de contexto. Nomes salvos na configuração da janela são
-traduzidos sozinhos.
+Menos ferramentas, cada uma com um verbo claro e descrição curta. Nomes salvos na configuração
+da janela são traduzidos sozinhos.
 
 | Antes | Agora |
 |---|---|
