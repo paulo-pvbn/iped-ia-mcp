@@ -219,6 +219,16 @@ Assistente em etapas, tema escuro e menus suspensos (duplo clique no `.exe`, sem
 - **Menu IPED → Dependências**: lista o que o IPED e a IA precisam, o que foi encontrado e o que falta, com instalação direta quando existe: Java, Visual C++, Ollama, modelo de IA, Open WebUI e módulos Python opcionais (JEP, numpy, faster-whisper, face_recognition). Com o Strata em uso, o item do modelo mostra o modelo dele e o Ollama aparece só como alternativa. Itens sem instalador automático (CoreNLP, plugin JPEG2000, MPlayer, dicionários do Tesseract, cuDNN/cuBLAS) mostram onde obter. Java e Ollama tentam o winget e, se falhar, o instalador oficial; cada passo fica em `%APPDATA%\iped-ia-mcp\instalacao.log`. **Os comandos de instalação dos módulos Python e do Java estão marcados "a validar"** e os endereços de download **não foram testados em um Windows real**.
 - **Menu IA**: Ferramentas da IA, Motores de IA, Desempenho e contexto, Dependências.
 
+Telas de exemplo da versão 1.4.3 (etapa **Executar**, com o Strata em uso):
+
+![Etapa Executar: o chat sobe em cinco passos (IPED, MCP, Guarda, Open WebUI, Pronto)](docs/img/janela-executar.png)
+
+*A pilha subindo: o log técnico mostra o servidor MCP e a guarda de contexto no ar.*
+
+![Tela Pronto: o chat abriu no navegador e o log mostra o uso da janela de contexto](docs/img/janela-pronto.png)
+
+*Pronto: o chat abriu no navegador. A guarda registra, a cada mensagem, quantos tokens cabem na janela do motor. A barra lateral mostra CPU, GPU e memória.*
+
 ## Segurança e auditoria
 
 - **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
