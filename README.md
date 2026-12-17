@@ -7,6 +7,10 @@ Por baixo há um servidor **MCP** (FastMCP) com **38 ferramentas** que consultam
 > **Quer só usar a IA?** Leia o **[Guia da IA para leigos](docs/GUIA-IA.md)**: escolher entre Strata e Ollama, modelo recomendado,
 > quanta memória o computador precisa e ajustes de contexto.
 
+> **Versão experimental.** O chat foi validado apenas com um modelo (Qwen4-35B-A3B no Strata) e um computador; as opções de indexação não foram testadas contra o IPED real, e a instalação automática do Ollama e os links de download não foram testados em um Windows real. Use com dados fictícios ou de treinamento até que seja validado para o seu caso.
+
+> **O que é novo aqui.** O IPED já tem recursos próprios de IA, como transcrição de áudio e reconhecimento facial. Este projeto não leva IA ao IPED: ele permite **conversar com o caso já indexado**. O servidor MCP e as ferramentas sobre a Web API do IPED são de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)); este repositório é um fork que acrescenta o chat, o motor de IA local e a segurança descritos abaixo.
+
 Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
 
 ## Sumário
@@ -23,6 +27,7 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 10. [Desenvolvimento](#desenvolvimento)
 11. [Origem e histórico do fork](#origem-e-histórico-do-fork)
 12. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
+13. [Licença](#licença)
 
 ## Como funciona
 
@@ -48,9 +53,9 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 
 ```bash
 iped-ia-mcp.exe                                   # abre a janela
-iped-ia-mcp.exe --root "C:\CIAF\IPED431\iped-4.3.1" --cases-dir "D:\casos"   # modo console
+iped-ia-mcp.exe --root "C:\IPED\iped-4.3.1" --cases-dir "D:\casos"   # modo console
 iped-ia-mcp.exe --modo verificar                  # confere a cadeia de hash da auditoria
-python scripts/entry.py --root "C:\CIAF\IPED431\iped-4.3.1" --sources multicases.json   # a partir do código
+python scripts/entry.py --root "C:\IPED\iped-4.3.1" --sources multicases.json   # a partir do código
 ```
 
 **O que esperar por tamanho de placa (simulação, não medição):**
@@ -214,6 +219,16 @@ Assistente em etapas, tema escuro e menus suspensos (duplo clique no `.exe`, sem
 - **Menu IPED → Dependências**: lista o que o IPED e a IA precisam, o que foi encontrado e o que falta, com instalação direta quando existe: Java, Visual C++, Ollama, modelo de IA, Open WebUI e módulos Python opcionais (JEP, numpy, faster-whisper, face_recognition). Com o Strata em uso, o item do modelo mostra o modelo dele e o Ollama aparece só como alternativa. Itens sem instalador automático (CoreNLP, plugin JPEG2000, MPlayer, dicionários do Tesseract, cuDNN/cuBLAS) mostram onde obter. Java e Ollama tentam o winget e, se falhar, o instalador oficial; cada passo fica em `%APPDATA%\iped-ia-mcp\instalacao.log`. **Os comandos de instalação dos módulos Python e do Java estão marcados "a validar"** e os endereços de download **não foram testados em um Windows real**.
 - **Menu IA**: Ferramentas da IA, Motores de IA, Desempenho e contexto, Dependências.
 
+Telas de exemplo da versão 1.4.3 (etapa **Executar**, com o Strata em uso):
+
+![Etapa Executar: o chat sobe em cinco passos (IPED, MCP, Guarda, Open WebUI, Pronto)](docs/img/janela-executar.png)
+
+*A pilha subindo: o log técnico mostra o servidor MCP e a guarda de contexto no ar.*
+
+![Tela Pronto: o chat abriu no navegador e o log mostra o uso da janela de contexto](docs/img/janela-pronto.png)
+
+*Pronto: o chat abriu no navegador. A guarda registra, a cada mensagem, quantos tokens cabem na janela do motor. A barra lateral mostra CPU, GPU e memória.*
+
 ## Segurança e auditoria
 
 - **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
@@ -345,8 +360,12 @@ Os testes usam clientes MCP em memória; a GUI exige `tkinter` (`tests/test_them
 Este projeto é feito para quem trabalha com perícia e análise de dados no IPED, e melhora com o uso real. Se você quer ajudar, qualquer contribuição vale:
 
 - **Testar** em outros computadores e placas (4, 8, 12, 16 GB ou mais) e contar quanto de velocidade, memória e contexto funcionou. Os números medidos por vocês substituem as simulações dos guias.
-- **Comparar** Strata e Ollama, e os modelos recomendados, com casos reais (sem enviar dados sigilosos).
+- **Comparar** Strata e Ollama, e os modelos recomendados, com **dados fictícios ou de treinamento**. Não use a ferramenta em investigações reais: ela é experimental e ainda não foi validada para esse uso.
 - **Relatar problemas** e sugerir melhorias abrindo uma [issue](../../issues), dizendo a versão do programa, o motor usado e o que aconteceu.
 - **Contribuir com código ou documentação** por pull request; o [guia para leigos](docs/GUIA-IA.md) e a seção Desenvolvimento acima mostram como rodar os testes.
 
 Nunca publique dados de casos, nomes de investigados nem trechos de provas em issues ou pull requests.
+
+## Licença
+
+As contribuições deste fork estão sob a [licença MIT](LICENSE). O código derivado de [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, pertence ao autor original, que não declara licença; os arquivos derivados trazem um aviso no início e o [NOTICE](NOTICE) explica o que é cada parte.
