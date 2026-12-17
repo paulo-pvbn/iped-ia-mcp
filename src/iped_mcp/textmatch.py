@@ -6,7 +6,8 @@ import re
 import unicodedata
 
 _OPERATORS = {"and", "or", "not", "to"}
-_TOKEN = re.compile(r'"([^"]*)"|(\S+)')
+# frase com o que vem colado antes (``campo:"a b"``, ``-"a b"``) ou palavra solta
+_TOKEN = re.compile(r'([^\s"]*)"([^"]*)"|(\S+)')
 
 
 def plain(text: str) -> str:
@@ -21,10 +22,19 @@ def plain(text: str) -> str:
 def terms_of(query: str) -> list[re.Pattern[str]]:
     """Padrões de busca tirados da consulta: palavras e frases, sem operadores, filtros nem exclusões."""
     found: list[re.Pattern[str]] = []
-    for phrase, word in _TOKEN.findall(query):
-        raw = phrase if phrase else word
-        if not phrase:
-            if raw.startswith("-") or raw.upper() in ("AND", "OR", "NOT"):
+    negate_next = False
+    for prefix, phrase, word in _TOKEN.findall(query):
+        if negate_next:  # o termo depois de NOT é exclusão
+            negate_next = False
+            continue
+        if not word and (prefix.startswith("-") or ":" in prefix):  # frase de filtro (campo:"...") ou exclusão (-"...")
+            continue
+        raw = phrase if not word else word
+        if word:
+            if word.upper() == "NOT":
+                negate_next = True
+                continue
+            if raw.startswith("-") or raw.upper() in ("AND", "OR"):
                 continue
             if re.match(r"^[\w\\-]+(\\:[\w-]+)*:", raw):  # campo:valor é filtro, não texto
                 continue

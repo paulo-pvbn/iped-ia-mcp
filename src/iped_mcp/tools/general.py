@@ -100,8 +100,12 @@ async def search_terms(
     }
     ok_queries = [r["query"] for r in rows if r.get("total")]
     if len(ok_queries) > 1:
-        union = await one(" OR ".join(f"({q})" for q in ok_queries))
-        out["union"] = {"total": len(union), "ids": union[: max(per_term * 4, 20)]}
+        try:
+            union = await one(" OR ".join(f"({q})" for q in ok_queries))
+        except WebApiError as exc:  # a união falhar não apaga os resultados por termo
+            out["union"] = {"error": str(exc)}
+        else:
+            out["union"] = {"total": len(union), "ids": union[: max(per_term * 4, 20)]}
     return out
 
 

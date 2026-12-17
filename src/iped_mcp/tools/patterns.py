@@ -87,7 +87,7 @@ async def _collect(source_id: str, name: str, max_items: int) -> tuple[dict[str,
     by_value: dict[str, list[int]] = defaultdict(list)
     step = 500
     for start in range(0, min(len(ids), max_items), step):
-        chunk = ids[start : start + step]
+        chunk = ids[start : min(start + step, max_items)]
         found = await client.items(source_id, chunk)
         for doc_id in chunk:
             for value in dict.fromkeys(found.get(doc_id, {}).get("properties", {}).get(field, [])):
@@ -136,10 +136,13 @@ async def regex_items(source_id: str, attribute: str, value: str, limit: int = 5
     }
 
 
+# no nível do módulo: com ``from __future__ import annotations`` o FastMCP resolve os tipos pelo nome global
+Src = Annotated[str, Field(description="Exact source_id from list_sources")]
+Attr = Annotated[str, Field(description="Regex type, e.g. BR_CPF or Regex:EMAIL")]
+
+
 def register(mcp) -> None:
     ro = {"readOnlyHint": True, "openWorldHint": False}
-    Src = Annotated[str, Field(description="Exact source_id from list_sources")]
-    Attr = Annotated[str, Field(description="Regex type, e.g. BR_CPF or Regex:EMAIL")]
 
     @mcp.tool(name="regex_types", description="Which Regex:* types (CPF, CNPJ, e-mail, URL, phone, crypto…) have hits in a source, with item counts.", annotations=ro)
     async def _types(source_id: Src) -> dict[str, Any]:

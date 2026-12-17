@@ -115,9 +115,12 @@ async def ufed_search(
     return {"source_id": source_id, "query": query, "total": len(ids), "items": rows, "truncated": len(ids) > limit}
 
 
+# no nível do módulo: com ``from __future__ import annotations`` o FastMCP resolve os tipos pelo nome global
+Src = Annotated[str, Field(description="Exact source_id from list_sources")]
+
+
 def register(mcp) -> None:
     ro = {"readOnlyHint": True, "openWorldHint": False}
-    Src = Annotated[str, Field(description="Exact source_id from list_sources")]
 
     @mcp.tool(name="device_info", description="Phone data from a UFED extraction: IMEI, ICCID, IMSI, MSISDN, model, OS, accounts.", annotations=ro)
     async def _device(source_id: Src) -> dict[str, Any]:
