@@ -2,6 +2,8 @@
 
 Este guia é para quem **não é da área de informática**. Em poucas páginas você escolhe o motor de IA, o modelo e confere se o seu computador aguenta. Tudo roda **neste computador**: nenhum caso, pergunta ou resposta sai dele.
 
+*Fase de testes: cada placa de vídeo se comporta de um jeito (contexto, memória, eficiência da GPU), então ajustes de parâmetros podem ser necessários na sua. Veja "Se o Strata estiver lento" e "Parâmetros do modelo".*
+
 ## 1. O que é cada coisa
 
 - **Motor de IA**: o programa que "roda" o modelo. Aqui há dois: **Strata** (prioritário) e **Ollama** (alternativa).
@@ -72,7 +74,7 @@ Se o Windows ou o antivírus bloquear o Strata (o programa não é assinado digi
 - **Uso do computador**: "Deixar espaço para o meu trabalho" mantém o computador utilizável. "Desempenho máximo" é mais rápido, mas o resto do computador pode ficar lento.
 - **Ler imagens**: deixa o modelo ler imagens, se a versão tiver essa capacidade. Para o IPED com ferramentas de texto, não precisa mexer.
 
-**Modelo recomendado (Strata):** `Qwen4-35B-A3B`, versão **Compact**. Foi o modelo testado com este programa: executou as ferramentas do IPED pelo chat, com contexto de 128K, num computador com placa de 16 GB de VRAM e 64 GB de RAM. **Se o seu computador tiver menos memória que isso, use o Ollama ou uma versão menor.** Não testamos outras máquinas.
+**Modelo recomendado (Strata):** `Qwen4-35B-A3B`, versão **Compact**. Foi o modelo testado com este programa: executou as ferramentas do IPED pelo chat, com contexto de 128K, num computador com placa de 16 GB de VRAM e 64 GB de RAM. **Se o seu computador tiver menos memória que isso, escolha uma versão menor no próprio Strata** (a tela dele mostra quanto cada uma pede); o Ollama fica para quando a placa não é aceita pelo Strata. Não testamos outras máquinas.
 
 > Dica: se o Strata carregou o modelo mas este programa não o achou, abra a janela **Motores de IA** e clique em **Verificar de novo**. O programa procura o Strata em `http://127.0.0.1:8080` (terminal) e `http://127.0.0.1:47831` (aplicativo de janela).
 
@@ -123,7 +125,7 @@ Dicas: com pouca memória, **menos ferramentas ligadas** e **contexto menor** de
 
 Em ambos, o programa corta os resultados de busca mais antigos antes de estourar o contexto, para não perder a sua pergunta nem as instruções.
 
-## Parâmetros do modelo: temperatura, top K e top P
+## 7. Parâmetros do modelo: temperatura, top K e top P
 
 O "Analista IPED" já vem com os parâmetros ajustados. Você **não precisa mexer** neles:
 
@@ -159,28 +161,40 @@ O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilust
 
 **Como ler, com honestidade:** nesta simulação, valores baixos eliminam os candidatos improváveis e deixam as respostas mais repetíveis; valores altos deixam sair alternativas. **A simulação usa uma distribuição muito mais "aberta" do que a de um modelo real, que na maioria das palavras tem um candidato quase certo; por isso ela exagera o efeito, e não modela o risco de loop**, que é o que pesa contra valores muito baixos. Ela serve para ver o sentido do efeito, não para escolher o valor. A escolha de 0,6 vem das pesquisas acima e do fabricante, e **ainda não foi comparada com outros valores em testes reais com o seu modelo**. Se as respostas ficarem soltas demais ou repetitivas, a faixa razoável é de 0,4 a 0,7.
 
-## 7. Se algo der errado
+## 8. Se algo der errado
 
 | Sintoma | O que fazer |
 |---|---|
 | "Somente Strata" e o chat não abre | Abra o Strata, carregue um modelo e clique em **Verificar de novo** |
 | O programa usa o Ollama, mas eu queria o Strata | Confirme que o modelo está **carregado** no Strata (não só baixado). Depois escolha **Somente Strata** |
 | A IA para no meio da investigação | O contexto pode estar pequeno. No Strata, escolha 128K; no Ollama, use um modelo menor ou o botão **Aplicar ajustes** |
-| Resposta lenta | Modelo grande demais para a memória. Use uma versão menor (Strata) ou o modelo **Equilibrado**/**Leve** (Ollama) |
+| Resposta lenta | Veja [Se o Strata estiver lento](#se-o-strata-estiver-lento). Se for falta de memória, use uma versão menor (Strata) ou o modelo **Equilibrado**/**Leve** (Ollama) |
 | O Windows ou o antivírus bloqueia o Strata | Libere o programa. Se continuar, rode `strata doctor --live` e veja a mensagem |
 
-## 8. Privacidade
+### Se o Strata estiver lento
+
+Antes de mudar o modelo, confira o que costuma roubar a memória da placa. São **hipóteses de causa**, da mais provável para a menos; não medimos o efeito de cada uma na nossa máquina (o único número medido é ≈ 24,5 tok/s, no Qwen4-35B-A3B Compact, placa de 16 GB e 64 GB de RAM), e a velocidade varia muito de placa para placa.
+
+1. **Feche o Ollama** (ícone da bandeja, "Quit") e programas pesados. Um modelo carregado no Ollama segura memória da placa por minutos. No terminal, `nvidia-smi` mostra quem está usando a placa: só o Strata deveria ocupar gigabytes.
+2. **Impeça o Windows de "emprestar" a RAM como se fosse memória de vídeo** (fica lento sem dar erro). No Painel de Controle da NVIDIA: Gerenciar configurações 3D → Configurações de programa → `strata.exe` → **CUDA - Sysmem Fallback Policy: Prefer No Sysmem Fallback**. Se o log de início do Strata mostrar `LOW` na linha de memória livre da placa, é esse o caso.
+3. **Deixe a previsão (Drafting/MTP) ligada** e o cache de experts em automático (o padrão).
+4. **Guarde os modelos em SSD**, não em HD, e ligue o XMP/EXPO da memória RAM na BIOS.
+5. Se a placa-mãe tiver vídeo integrado, ligue o monitor nela para liberar memória da placa.
+
+Em placas diferentes o equilíbrio entre **tamanho do contexto, versão do modelo e velocidade** muda: o programa está em fase de testes e pode ser preciso ajustar esses parâmetros para a sua placa. Conte o resultado em uma issue (seção 11).
+
+## 9. Privacidade
 
 Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia casos, perguntas nem respostas para a internet. A internet só é usada para baixar instaladores e modelos.
 
-## 9. O que ainda não foi validado
+## 10. O que ainda não foi validado
 
 - O Strata só foi testado com o modelo e o computador citados na seção 3. A afirmação de que ele roda em placas de 4 e 6 GB vem da página do próprio Strata; não a reproduzimos, e também não comparamos a velocidade dele com a do Ollama.
 - Os parâmetros de amostragem (temperatura 0,6, top P 0,95, top K 20) seguem a recomendação do Qwen3 e estudos publicados; ainda não foram comparados com outros valores em testes reais com o seu modelo.
 - A instalação automática do Ollama e os endereços de download **não foram testados em um Windows real** pelos autores.
 - A tela de desempenho não mede a velocidade do Strata; ela só mostra o que o motor informa.
 
-## 10. Quero ajudar a testar e melhorar
+## 11. Quero ajudar a testar e melhorar
 
 Você não precisa saber programar. O que mais ajuda:
 

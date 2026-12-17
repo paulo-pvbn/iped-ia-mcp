@@ -17,17 +17,18 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 
 1. [Como funciona](#como-funciona)
 2. [Começando](#começando)
-3. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
-4. [Chat no Open WebUI](#chat-no-open-webui)
-5. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
-6. [A janela do programa](#a-janela-do-programa)
-7. [Segurança e auditoria](#segurança-e-auditoria)
-8. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
-9. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
-10. [Desenvolvimento](#desenvolvimento)
-11. [Origem e histórico do fork](#origem-e-histórico-do-fork)
-12. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
-13. [Licença](#licença)
+3. [Passo a passo com o Strata](#passo-a-passo-com-o-strata)
+4. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
+5. [Chat no Open WebUI](#chat-no-open-webui)
+6. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
+7. [A janela do programa](#a-janela-do-programa)
+8. [Segurança e auditoria](#segurança-e-auditoria)
+9. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
+10. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
+11. [Desenvolvimento](#desenvolvimento)
+12. [Origem e histórico do fork](#origem-e-histórico-do-fork)
+13. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
+14. [Licença](#licença)
 
 ## Como funciona
 
@@ -58,6 +59,18 @@ iped-ia-mcp.exe --modo verificar                  # confere a cadeia de hash da 
 python scripts/entry.py --root "C:\IPED\iped-4.3.1" --sources multicases.json   # a partir do código
 ```
 
+## Passo a passo com o Strata
+
+O caminho que recomendamos, na ordem em que você vai usá-lo. Cada passo aponta para a explicação detalhada no [guia](docs/GUIA-IA.md).
+
+**1. Instale o Strata.** É o motor de IA prioritário, para todos os tamanhos de placa. O programa não o instala; o [passo a passo está no guia](docs/GUIA-IA.md#instalar-o-strata-e-o-ollama-passo-a-passo). Se a sua placa não for aceita pelo Strata, use o Ollama (mesma seção do guia).
+
+**2. Escolha e carregue o modelo.** Na tela **Modelos** do Strata, escolha o `Qwen4-35B-A3B`, versão **Compact**, contexto de **128K** (64K é o mínimo para investigar), e clique em **Carregar modelo**. A tela mostra quanta memória a versão pede, somando placa e RAM; compare com o quadro "Este computador". Campos explicados no [guia](docs/GUIA-IA.md#3-usando-o-strata).
+
+![Tela Modelos do Strata: modelo Qwen4-35B-A3B, versão Compact, contexto 64K](docs/img/strata-modelos.png)
+
+**3. Veja o que esperar da sua placa de vídeo (simulação, não medição).**
+
 **O que esperar por tamanho de placa (simulação, não medição):**
 
 | Placa | Strata (recomendado) | Ollama (alternativa, estimativa) |
@@ -68,6 +81,22 @@ python scripts/entry.py --root "C:\IPED\iped-4.3.1" --sources multicases.json   
 | 16 GB + 64 GB RAM | `Qwen4-35B-A3B` Compact, 64K a 128K: **≈ 24 tok/s (medido)** | (não aplicável) |
 
 \* Análise típica: a IA lê cerca de 40 mil tokens e escreve cerca de 1.500. Os números do Ollama são **estimativas por faixa**; o único valor medido é o do Strata, numa máquina (16 GB de VRAM e 64 GB de RAM). Não medimos o Strata em 4 e 8 GB nem comparamos a velocidade dele com a do Ollama. Detalhes e explicação no [guia](docs/GUIA-IA.md#simulação-rápida-o-que-esperar-por-tamanho-de-placa).
+
+**4. Abra o iped-ia-mcp e siga as etapas.** O programa acha o Strata sozinho. Na etapa **Executar** o chat sobe em cinco passos (IPED, MCP, Guarda, Open WebUI, Pronto). Telas da versão 1.4.3, com o Strata em uso:
+
+![Etapa Executar: o chat sobe em cinco passos (IPED, MCP, Guarda, Open WebUI, Pronto)](docs/img/janela-executar.png)
+
+*A pilha subindo: o log técnico mostra o servidor MCP e a guarda de contexto no ar.*
+
+![Tela Pronto: o chat abriu no navegador e o log mostra o uso da janela de contexto](docs/img/janela-pronto.png)
+
+*Pronto: o chat abriu no navegador. A guarda registra, a cada mensagem, quantos tokens cabem na janela do motor. A barra lateral mostra CPU, GPU e memória.*
+
+**5. Converse com o caso** no Open WebUI, com o modelo **Analista IPED** já configurado: veja [Chat no Open WebUI](#chat-no-open-webui) e as [ferramentas do IPED](#ferramentas-do-iped-comandos).
+
+**6. Se algo não sair como esperado**, consulte no guia: [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) (fechar o Ollama, configuração do Windows e da placa, SSD), os [parâmetros do modelo](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p), o [contexto](docs/GUIA-IA.md#6-contexto-quanto-configurar) e [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado).
+
+> **Fase de testes.** Cada placa de vídeo se comporta de um jeito: o tamanho do contexto, a versão do modelo e a eficiência da GPU mudam o resultado. Podem ser necessários testes e ajustes de parâmetros na sua placa. Ajude contando o que funcionou na seção [Colabore](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta).
 
 ## Motor de IA: Strata e Ollama
 
@@ -93,9 +122,9 @@ O **Chat com IA** sobe o Open WebUI **sem tela de login, só em `127.0.0.1`** (p
 
 ### O modelo "Analista IPED"
 
-- Parâmetros já configurados para análise forense: **temperatura 0,6, top P 0,95, top K 20** (perfil recomendado pelo Qwen3; temperatura baixa demais não melhora o acerto em estudos e aumenta o risco de repetição em loop; veja as [referências e a simulação](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
+- Parâmetros já configurados para análise forense: **temperatura 0,6, top P 0,95, top K 20** (perfil recomendado pelo Qwen3; temperatura baixa demais não melhora o acerto em estudos e aumenta o risco de repetição em loop; veja as [referências e a simulação](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p)), janela de **131072 tokens** (com o Strata vale a janela informada por ele) e, no Ollama, `keep_alive` de 30 min. Títulos, etiquetas e sugestões automáticas ficam desligados para não gastar tempo de GPU. As ferramentas internas do Open WebUI ficam desligadas.
 
-**Por que esses parâmetros?** Perfil de amostragem moderado (temperatura 0,6): estudos publicados não mostram perda de acerto entre 0 e 1, e valores muito baixos aumentam o risco de a IA repetir o mesmo trecho em loop. O top K 20 e o top P 0,95 cortam as opções improváveis sem engessar a investigação. Os valores vêm do perfil do fabricante do Qwen3 e ainda não foram comparados em testes reais; se a IA ficar repetitiva ou dispersa, ajuste no Open WebUI (veja a [explicação com referências](docs/GUIA-IA.md#parâmetros-do-modelo-temperatura-top-k-e-top-p)).
+**Por que esses parâmetros?** Perfil de amostragem moderado (temperatura 0,6): estudos publicados não mostram perda de acerto entre 0 e 1, e valores muito baixos aumentam o risco de a IA repetir o mesmo trecho em loop. O top K 20 e o top P 0,95 cortam as opções improváveis sem engessar a investigação. Os valores vêm do perfil do fabricante do Qwen3 e ainda não foram comparados em testes reais; se a IA ficar repetitiva ou dispersa, ajuste no Open WebUI (veja a [explicação com referências](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p)).
 
 - **Instruções** (`prompts/analista.md`, também exposto como prompt MCP `analista_forense`): relatam só o que foi executado, separam busca sem resultado de busca com falha, tentam outros grupos de conceitos antes de descartar uma hipótese e avaliam em dois eixos (cobertura do exame e sustentação no material examinado). Os argumentos das ferramentas devem ser JSON válido. Para usar o seu texto, salve-o como `prompt.md` em `%APPDATA%\iped-ia-mcp`: esse arquivo tem prioridade e fica só no seu computador.
 
@@ -219,15 +248,7 @@ Assistente em etapas, tema escuro e menus suspensos (duplo clique no `.exe`, sem
 - **Menu IPED → Dependências**: lista o que o IPED e a IA precisam, o que foi encontrado e o que falta, com instalação direta quando existe: Java, Visual C++, Ollama, modelo de IA, Open WebUI e módulos Python opcionais (JEP, numpy, faster-whisper, face_recognition). Com o Strata em uso, o item do modelo mostra o modelo dele e o Ollama aparece só como alternativa. Itens sem instalador automático (CoreNLP, plugin JPEG2000, MPlayer, dicionários do Tesseract, cuDNN/cuBLAS) mostram onde obter. Java e Ollama tentam o winget e, se falhar, o instalador oficial; cada passo fica em `%APPDATA%\iped-ia-mcp\instalacao.log`. **Os comandos de instalação dos módulos Python e do Java estão marcados "a validar"** e os endereços de download **não foram testados em um Windows real**.
 - **Menu IA**: Ferramentas da IA, Motores de IA, Desempenho e contexto, Dependências.
 
-Telas de exemplo da versão 1.4.3 (etapa **Executar**, com o Strata em uso):
-
-![Etapa Executar: o chat sobe em cinco passos (IPED, MCP, Guarda, Open WebUI, Pronto)](docs/img/janela-executar.png)
-
-*A pilha subindo: o log técnico mostra o servidor MCP e a guarda de contexto no ar.*
-
-![Tela Pronto: o chat abriu no navegador e o log mostra o uso da janela de contexto](docs/img/janela-pronto.png)
-
-*Pronto: o chat abriu no navegador. A guarda registra, a cada mensagem, quantos tokens cabem na janela do motor. A barra lateral mostra CPU, GPU e memória.*
+As telas de exemplo estão no [passo a passo com o Strata](#passo-a-passo-com-o-strata).
 
 ## Segurança e auditoria
 
