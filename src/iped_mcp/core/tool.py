@@ -1,3 +1,6 @@
+# Arquivo derivado de caiocfcs/iped-mcp (https://github.com/caiocfcs/iped-mcp), que nao declara licenca.
+# Os direitos sobre o codigo original sao do autor; veja NOTICE. A licenca MIT do repositorio cobre
+# somente as modificacoes e acrescimos deste fork.
 """Tools de acesso genérico à API do IPED.
 
 Expostas ao agente com o prefixo `iped_` (nome do servidor no opencode);

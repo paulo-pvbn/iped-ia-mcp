@@ -1,3 +1,6 @@
+# Arquivo derivado de caiocfcs/iped-mcp (https://github.com/caiocfcs/iped-mcp), que nao declara licenca.
+# Os direitos sobre o codigo original sao do autor; veja NOTICE. A licenca MIT do repositorio cobre
+# somente as modificacoes e acrescimos deste fork.
 """Leitura de arquivo txt com doc IDs e/ou hashes MD5 (1 por linha)."""
 
 from __future__ import annotations
