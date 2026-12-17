@@ -1,3 +1,6 @@
+# Arquivo derivado de caiocfcs/iped-mcp (https://github.com/caiocfcs/iped-mcp), que nao declara licenca.
+# Os direitos sobre o codigo original sao do autor; veja NOTICE. A licenca MIT do repositorio cobre
+# somente as modificacoes e acrescimos deste fork.
 """Pré-visualização dos resultados de uma busca: nome, caminho, data e o trecho onde o termo aparece.
 
 Poupa ao modelo uma chamada `doc_info` (e muitas vezes um `doc_text`) por resultado: tudo é buscado aqui, no

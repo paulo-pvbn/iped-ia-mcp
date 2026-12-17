@@ -27,6 +27,7 @@ Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do co
 10. [Desenvolvimento](#desenvolvimento)
 11. [Origem e histórico do fork](#origem-e-histórico-do-fork)
 12. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
+13. [Licença](#licença)
 
 ## Como funciona
 
@@ -354,3 +355,7 @@ Este projeto é feito para quem trabalha com perícia e análise de dados no IPE
 - **Contribuir com código ou documentação** por pull request; o [guia para leigos](docs/GUIA-IA.md) e a seção Desenvolvimento acima mostram como rodar os testes.
 
 Nunca publique dados de casos, nomes de investigados nem trechos de provas em issues ou pull requests.
+
+## Licença
+
+As contribuições deste fork estão sob a [licença MIT](LICENSE). O código derivado de [`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp), de Caio, pertence ao autor original, que não declara licença; os arquivos derivados trazem um aviso no início e o [NOTICE](NOTICE) explica o que é cada parte.

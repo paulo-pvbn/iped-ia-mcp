@@ -1,3 +1,6 @@
+# Arquivo derivado de caiocfcs/iped-mcp (https://github.com/caiocfcs/iped-mcp), que nao declara licenca.
+# Os direitos sobre o codigo original sao do autor; veja NOTICE. A licenca MIT do repositorio cobre
+# somente as modificacoes e acrescimos deste fork.
 """Busca de vários termos de uma vez, sem vocabulário pré-definido.
 
 O `search` do IPED casa a palavra EXATA (comprar não casa comprou). Um modelo pequeno
