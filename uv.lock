@@ -669,6 +669,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastmcp" },
+    { name = "httpx2" },
     { name = "python-dotenv" },
     { name = "requests" },
 ]
@@ -681,6 +682,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastmcp", specifier = ">=4.0.5" },
+    { name = "httpx2", specifier = ">=2.13.0" },
     { name = "python-dotenv", specifier = ">=1.2.3" },
     { name = "requests", specifier = ">=2.34.2" },
 ]
