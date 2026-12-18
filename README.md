@@ -11,25 +11,38 @@ Por baixo há um servidor **MCP** (FastMCP) com **24 ferramentas** que consultam
 
 > **O que é novo aqui.** O IPED já tem recursos próprios de IA (transcrição de áudio, reconhecimento facial, resumo e classificação de conversas), há propostas públicas de assistentes dentro do próprio IPED e existem outros servidores MCP para ele. Este projeto não se apresenta como o primeiro nem como substituto: é uma opção **local e pronta para usar** para **conversar com o caso já indexado**, com motor de IA local, segurança e auditoria. A ideia de ligar o IPED a um modelo por MCP veio do projeto de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)). A versão 2.0.0 é uma nova geração do programa, reescrita e redesenhada por dentro (veja o [histórico de mudanças](CHANGELOG.md)).
 
-Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
+> **Uso local e privacidade.** Motor de IA local: Strata (prioritário) ou Ollama. No uso padrão, casos, perguntas e respostas **não saem do computador** (`127.0.0.1`). Como o MCP é um protocolo aberto, **quem ligar o servidor a um modelo em nuvem envia o conteúdo ao provedor**. Este projeto foi pensado para uso local e **não recomenda isso com dados sensíveis**.
 
 ## Sumário
 
+**Primeiros passos**
 1. [Como funciona](#como-funciona)
 2. [O IPED e seus recursos](#o-iped-e-seus-recursos)
 3. [Começando](#começando)
 4. [Passo a passo com o Strata](#passo-a-passo-com-o-strata)
+
+**Tutoriais e guias** (no [Guia da IA para leigos](docs/GUIA-IA.md))
+- [Qual motor usar: Strata ou Ollama](docs/GUIA-IA.md#2-qual-motor-usar)
+- [Instalar o Strata e o Ollama, passo a passo](docs/GUIA-IA.md#instalar-o-strata-e-o-ollama-passo-a-passo)
+- [Usar o Strata: escolher e carregar o modelo](docs/GUIA-IA.md#3-usando-o-strata) · [usar o Ollama](docs/GUIA-IA.md#4-usando-o-ollama)
+- [Quanta memória preciso (e o que esperar por placa)](docs/GUIA-IA.md#5-quanto-de-memória-eu-preciso) · [contexto](docs/GUIA-IA.md#6-contexto-quanto-configurar)
+- [Parâmetros do modelo e onde mudar a temperatura, top P e top K](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p)
+- [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado) · [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) · [Perguntas frequentes](docs/GUIA-IA.md#perguntas-frequentes)
+- [Privacidade](docs/GUIA-IA.md#9-privacidade) · [O que ainda não foi validado](docs/GUIA-IA.md#10-o-que-ainda-não-foi-validado) · [Quero ajudar a testar](docs/GUIA-IA.md#11-quero-ajudar-a-testar-e-melhorar)
+
+**Referência**
 5. [Motor de IA: Strata e Ollama](#motor-de-ia-strata-e-ollama)
 6. [Chat no Open WebUI](#chat-no-open-webui)
 7. [Ferramentas do IPED (comandos)](#ferramentas-do-iped-comandos)
 8. [A janela do programa](#a-janela-do-programa)
-9. [Segurança e auditoria](#segurança-e-auditoria)
-10. [Servidores IPED: multi-endpoint e launcher](#servidores-iped-multi-endpoint-e-launcher)
-11. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
-12. [Desenvolvimento](#desenvolvimento)
-13. [Origem e histórico do fork](#origem-e-histórico-do-fork)
-14. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
-15. [Licença](#licença)
+9. [Segurança e auditoria](#segurança-e-auditoria) · [vários servidores IPED (multi-endpoint)](#vários-servidores-iped-multi-endpoint)
+10. [Outros clientes MCP (opencode e Open WebUI manual)](#outros-clientes-mcp)
+11. [Desenvolvimento](#desenvolvimento)
+
+**Projeto**
+12. [Origem e histórico do fork](#origem-e-histórico-do-fork) · [Histórico de mudanças (CHANGELOG)](CHANGELOG.md)
+13. [Colabore: testadores e colaboradores](#colabore-testadores-colaboradores-e-quem-quer-melhorar-a-ferramenta)
+14. [Licença](#licença) · [Baixar o programa (Releases)](../../releases)
 
 ## Como funciona
 
@@ -273,7 +286,7 @@ As telas de exemplo estão no [passo a passo com o Strata](#passo-a-passo-com-o-
 - **Token** (`IPED_MCP_TOKEN`) e escuta só em `127.0.0.1` por padrão; fora dele o servidor não sobe sem token.
 - **Ferramentas destrutivas desligadas por padrão**: `bookmark_remove`, `bookmark_rename` e `bookmark_delete`. Criar e acrescentar continuam. O servidor (`python main.py`) só as liga com `IPED_MCP_ALLOW_DESTRUCTIVE=1`; **o launcher e a janela do programa as mantêm sempre desligadas** (remover marcadores se faz no próprio IPED).
 - **Auditoria em cadeia de hash** (`audit/iped-mcp-audit.jsonl`): uma linha por chamada (ferramenta, argumentos, ok/erro, duração), **sem o conteúdo devolvido**. Confira com `python -m iped_mcp.security` ou `iped-ia-mcp.exe --modo verificar`.
-- Use sempre modelo **local**: o servidor dá acesso a dados de casos.
+- **Use modelo local.** O MCP é um protocolo aberto: quem ligar este servidor a um modelo em nuvem (por exemplo, por outro cliente MCP) **envia o conteúdo dos itens ao provedor**. O projeto foi pensado para uso local e **não recomenda isso com dados sensíveis**.
 
 ### Vários servidores IPED (multi-endpoint)
 
