@@ -9,7 +9,7 @@ Por baixo há um servidor **MCP** (FastMCP) com **24 ferramentas** que consultam
 
 > **Versão experimental.** O chat foi validado apenas com um modelo (Qwen4-35B-A3B no Strata) e um computador; as opções de indexação não foram testadas contra o IPED real, e a instalação automática do Ollama e os links de download não foram testados em um Windows real. Use com dados fictícios ou de treinamento até que seja validado para o seu caso.
 
-> **O que é novo aqui.** O IPED já tem recursos próprios de IA, como transcrição de áudio e reconhecimento facial. Este projeto não leva IA ao IPED: ele permite **conversar com o caso já indexado**. A ideia de ligar o IPED a um modelo por MCP veio do projeto de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)). A versão 2.0.0 é uma nova geração do programa, reescrita e redesenhada por dentro (veja o [histórico de mudanças](CHANGELOG.md)).
+> **O que é novo aqui.** O IPED já tem recursos próprios de IA (transcrição de áudio, reconhecimento facial, resumo e classificação de conversas), há propostas públicas de assistentes dentro do próprio IPED e existem outros servidores MCP para ele. Este projeto não se apresenta como o primeiro nem como substituto: é uma opção **local e pronta para usar** para **conversar com o caso já indexado**, com motor de IA local, segurança e auditoria. A ideia de ligar o IPED a um modelo por MCP veio do projeto de **Caio** ([`caiocfcs/iped-mcp`](https://github.com/caiocfcs/iped-mcp)). A versão 2.0.0 é uma nova geração do programa, reescrita e redesenhada por dentro (veja o [histórico de mudanças](CHANGELOG.md)).
 
 Tudo roda localmente (`127.0.0.1`): casos, perguntas e respostas não saem do computador.
 
@@ -67,7 +67,7 @@ O que o IPED já faz sozinho, e que aparece nas buscas e nos metadados que as fe
 | **Reconhecimento facial e estimativa de idade** | Detecção de rostos no processamento; **desligados por padrão** |
 | **Conversas** | WhatsApp, Telegram e relatórios UFED, com remetente, destinatário, data e mensagem |
 
-Por isso, este projeto não apresenta "IA no IPED": a novidade é **conversar com o caso já indexado**, com a IA decidindo quais buscas fazer. Para ligar ou ajustar qualquer recurso acima, use o IPED (veja a wiki dele); o iped-ia-mcp só lê o resultado.
+Por isso, este projeto não apresenta "IA no IPED": ele oferece uma forma local de **conversar com o caso já indexado**, com a IA decidindo quais buscas fazer. Outras iniciativas públicas seguem o mesmo caminho e podem ser mais adequadas ao seu caso; acompanhe também o [repositório do IPED](https://github.com/sepinf-inc/IPED). Para ligar ou ajustar qualquer recurso acima, use o IPED (veja a wiki dele); o iped-ia-mcp só lê o resultado.
 
 ## Começando
 
