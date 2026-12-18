@@ -4,6 +4,10 @@ Este guia é para quem **não é da área de informática**. Em poucas páginas 
 
 *Fase de testes: cada placa de vídeo se comporta de um jeito (contexto, memória, eficiência da GPU), então ajustes de parâmetros podem ser necessários na sua. Veja "Se o Strata estiver lento" e "Parâmetros do modelo".*
 
+## Neste guia
+
+[1. O que é cada coisa](#1-o-que-é-cada-coisa) · [2. Qual motor usar](#2-qual-motor-usar) · [Instalar Strata e Ollama](#instalar-o-strata-e-o-ollama-passo-a-passo) · [3. Usando o Strata](#3-usando-o-strata) · [4. Usando o Ollama](#4-usando-o-ollama) · [5. Memória](#5-quanto-de-memória-eu-preciso) · [6. Contexto](#6-contexto-quanto-configurar) · [7. Parâmetros](#7-parâmetros-do-modelo-temperatura-top-k-e-top-p) · [8. Se algo der errado](#8-se-algo-der-errado) ([Strata lento](#se-o-strata-estiver-lento), [Perguntas frequentes](#perguntas-frequentes)) · [9. Privacidade](#9-privacidade) · [10. Não validado](#10-o-que-ainda-não-foi-validado) · [11. Ajudar](#11-quero-ajudar-a-testar-e-melhorar) · [Voltar ao README](../README.md)
+
 ## 1. O que é cada coisa
 
 - **IPED**: o programa que processa e indexa o caso ([código](https://github.com/sepinf-inc/IPED) e [manual](https://github.com/sepinf-inc/IPED/wiki)). Este projeto só conversa com o que o IPED já indexou; transcrição de áudio, reconhecimento facial, categorias e marcadores são recursos do próprio IPED (veja a seção "O IPED e seus recursos" do README).
@@ -250,7 +254,7 @@ Causas conhecidas e o que fazer, nesta ordem:
 
 ## 9. Privacidade
 
-Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia casos, perguntas nem respostas para a internet. A internet só é usada para baixar instaladores e modelos.
+Tudo fica em `127.0.0.1`, ou seja, só neste computador. O programa não envia casos, perguntas nem respostas para a internet. A internet só é usada para baixar instaladores e modelos. Como o MCP é um protocolo aberto, **quem ligar o servidor a um modelo em nuvem envia o conteúdo ao provedor**; o projeto foi pensado para uso local e não recomenda isso com dados sensíveis.
 
 ## 10. O que ainda não foi validado
 
