@@ -541,3 +541,54 @@ def test_review_shows_strata_model_instead_of_ollama_model():
     state = wz.State(task=wz.CHAT, iped="I", destino="D", modelo="qwen3.8:27b")
     assert dict(wz.review(state))["Modelo de IA"] == "qwen3.8:27b"
     assert dict(wz.review(state, "Strata: qwen4-35b"))["Modelo de IA"] == "Strata: qwen4-35b"
+
+
+def test_model_meta_capabilities_only_subagents_when_enabled():
+    assert launcher.model_meta_capabilities(False) == {"capabilities": {"builtin_tools": False}}
+    meta = launcher.model_meta_capabilities(True)
+    assert meta["capabilities"]["builtin_tools"] is True
+    on = [k for k, v in meta["builtinTools"].items() if v]
+    assert on == ["subagents"] and len(meta["builtinTools"]) == len(launcher.BUILTIN_TOOL_CATEGORIES)
+
+
+def test_configure_subagents_posts_limits_and_can_turn_off(monkeypatch):
+    sent = []
+    state = {"ENABLE_SUBAGENTS": True, "SUBAGENTS_MAX_CONCURRENT": 5}
+
+    def fake_api(method, url, body=None, token=None, timeout=60):
+        if method == "GET":
+            return state
+        sent.append((url, body))
+        return {}
+
+    monkeypatch.setattr(launcher, "_api", fake_api)
+    assert launcher.configure_subagents("http://x", "t", True) is True
+    url, body = sent[-1]
+    assert url.endswith("/api/v1/configs/subagents") and body["ENABLE_SUBAGENTS"] is True
+    assert body["SUBAGENTS_MAX_CONCURRENT"] == 1 and body["SUBAGENTS_SYSTEM_PROMPT"] == ""
+    assert launcher.configure_subagents("http://x", "t", False) is False
+    assert sent[-1][1]["ENABLE_SUBAGENTS"] is False
+
+
+def test_provision_with_subagents_sets_builtin_tools(monkeypatch):
+    calls = []
+
+    def fake_api(method, url, body=None, token=None, timeout=60):
+        calls.append((method, url, body))
+        if url.endswith("/auths/signin"):
+            return {"token": "t"}
+        if url.endswith("/api/models"):
+            return {"data": [{"id": "m1", "owned_by": "ollama"}]}
+        return {}
+
+    monkeypatch.setattr(launcher, "_api", fake_api)
+    monkeypatch.setattr(launcher, "say", lambda *a, **k: None)
+    ok, _ = launcher.provision_open_webui("http://x", "http://m/mcp", "", "p", subagents=True)
+    assert ok
+    created = next(b for m, u, b in calls if u.endswith("/models/create"))
+    assert created["meta"]["capabilities"]["builtin_tools"] is True and created["meta"]["builtinTools"]["subagents"] is True
+    assert created["params"]["function_calling"] == "native"
+    calls.clear()
+    ok, _ = launcher.provision_open_webui("http://x", "http://m/mcp", "", "p")
+    created = next(b for m, u, b in calls if u.endswith("/models/create"))
+    assert created["meta"]["capabilities"] == {"builtin_tools": False} and "builtinTools" not in created["meta"]
