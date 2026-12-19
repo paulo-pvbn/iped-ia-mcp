@@ -186,6 +186,18 @@ O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilust
 
 **Como ler, com honestidade:** nesta simulação, valores baixos eliminam os candidatos improváveis e deixam as respostas mais repetíveis; valores altos deixam sair alternativas. **A simulação usa uma distribuição muito mais "aberta" do que a de um modelo real, que na maioria das palavras tem um candidato quase certo; por isso ela exagera o efeito, e não modela o risco de loop**, que é o que pesa contra valores muito baixos. Ela serve para ver o sentido do efeito, não para escolher o valor. A escolha de 0,6 vem das pesquisas acima e do fabricante, e **ainda não foi comparada com outros valores em testes reais com o seu modelo**. Se as respostas ficarem soltas demais ou repetitivas, a faixa razoável é de 0,4 a 0,7.
 
+### Subagentes (opcional, experimental)
+
+O Open WebUI tem a ferramenta `delegate_task`, que deixa o Analista IPED entregar uma tarefa a um subagente (por exemplo, "revise estes 30 itens") e receber só o resumo, sem encher a conversa principal. Vem **desligada**. Para ligar, abra o programa por linha de comando com `--subagentes` (ou grave `"subagentes": true` na configuração).
+
+O que o programa faz quando ligado: ativa os subagentes no Open WebUI com no máximo **2 ao mesmo tempo** (eles disputam a mesma placa de vídeo) e libera no "Analista IPED" só a ferramenta de delegar; as outras ferramentas internas do Open WebUI continuam desligadas.
+
+Limites a conhecer:
+- Só subagentes em **primeiro plano** enxergam as ferramentas do IPED; os de segundo plano não, por isso ficam desligados.
+- Exige chamada de função nativa (o preset já usa) e um modelo capaz de seguir a instrução de delegar.
+- A conversa dos subagentes fica guardada pelo Open WebUI, fora do registro de auditoria deste programa.
+- [não testado] Escrito a partir da leitura do código e da documentação do Open WebUI; ainda não foi validado em uma instalação real com o Strata. Se testar, conte em uma issue.
+
 ## 8. Se algo der errado
 
 | Sintoma | O que fazer |
