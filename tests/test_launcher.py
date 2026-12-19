@@ -565,7 +565,7 @@ def test_configure_subagents_posts_limits_and_can_turn_off(monkeypatch):
     assert launcher.configure_subagents("http://x", "t", True) is True
     url, body = sent[-1]
     assert url.endswith("/api/v1/configs/subagents") and body["ENABLE_SUBAGENTS"] is True
-    assert body["SUBAGENTS_MAX_CONCURRENT"] == 2 and body["SUBAGENTS_SYSTEM_PROMPT"] == ""
+    assert body["SUBAGENTS_MAX_CONCURRENT"] == 1 and body["SUBAGENTS_SYSTEM_PROMPT"] == ""
     assert launcher.configure_subagents("http://x", "t", False) is False
     assert sent[-1][1]["ENABLE_SUBAGENTS"] is False
 

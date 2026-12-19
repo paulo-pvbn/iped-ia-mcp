@@ -331,8 +331,8 @@ TEMPERATURE = 0.6
 TOP_P = 0.95
 TOP_K = 20
 # Subagentes do Open WebUI (ferramenta interna `delegate_task`): opcionais, desligados por padrão. Só o primeiro plano enxerga
-# o servidor MCP do IPED; o segundo plano não. Em placa de 16 GB, 2 simultâneos é o limite prático (disputam a mesma GPU).
-SUBAGENTS_MAX_CONCURRENT = 2
+# o servidor MCP do IPED; o segundo plano não. Com uma GPU só, 1 por vez: simultâneos derrubam o cache do Strata a cada troca (simulação, não medido).
+SUBAGENTS_MAX_CONCURRENT = 1
 SUBAGENTS_MAX_ITERATIONS = 30
 SUBAGENTS_MAX_OUTPUT = 30000
 BUILTIN_TOOL_CATEGORIES = (
@@ -489,7 +489,7 @@ def provision_open_webui(
             say(f"   (não consegui ligar os subagentes do Open WebUI: {exc})")
             form["meta"].update(model_meta_capabilities(False))
         if sub_on:
-            say(f"   Open WebUI: subagentes ligados (até {SUBAGENTS_MAX_CONCURRENT} ao mesmo tempo, em primeiro plano).")
+            say(f"   Open WebUI: subagentes ligados ({SUBAGENTS_MAX_CONCURRENT} por vez, em primeiro plano).")
         try:
             _api("POST", f"{base}/api/v1/models/create", form, token)
         except urllib.error.HTTPError:  # já existe: atualiza (token e porta mudam a cada execução)

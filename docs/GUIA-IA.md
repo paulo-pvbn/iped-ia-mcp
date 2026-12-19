@@ -190,7 +190,7 @@ O script `scripts/simular_parametros.py` calcula, com uma distribuição **ilust
 
 O Open WebUI tem a ferramenta `delegate_task`, que deixa o Analista IPED entregar uma tarefa a um subagente (por exemplo, "revise estes 30 itens") e receber só o resumo, sem encher a conversa principal. Vem **desligada**. Para ligar, abra o programa por linha de comando com `--subagentes` (ou grave `"subagentes": true` na configuração).
 
-O que o programa faz quando ligado: ativa os subagentes no Open WebUI com no máximo **2 ao mesmo tempo** (eles disputam a mesma placa de vídeo) e libera no "Analista IPED" só a ferramenta de delegar; as outras ferramentas internas do Open WebUI continuam desligadas.
+O que o programa faz quando ligado: ativa os subagentes no Open WebUI com **1 por vez** (numa placa só, subagentes simultâneos fazem o Strata perder o cache a cada troca; é uma simulação de tempo, não medição, e dá para aumentar no Open WebUI em Admin > Configurações) e libera no "Analista IPED" só a ferramenta de delegar; as outras ferramentas internas do Open WebUI continuam desligadas.
 
 Limites a conhecer:
 - Só subagentes em **primeiro plano** enxergam as ferramentas do IPED; os de segundo plano não, por isso ficam desligados.
