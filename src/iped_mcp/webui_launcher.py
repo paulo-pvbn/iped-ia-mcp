@@ -384,7 +384,7 @@ def model_meta_capabilities(subagents: bool) -> dict:
     }
 
 
-def configure_subagents(base: str, token: str, enable: bool) -> bool:
+def configure_subagents(base: str, token: str, enable: bool, concurrent: int = 0) -> bool:
     """Liga (ou desliga) os subagentes no Open WebUI, em primeiro plano e com poucos simultâneos. Devolve se ficaram ligados."""
     if not enable:
         try:  # só desliga se estiver ligado (versões sem o endpoint ignoram)
@@ -396,7 +396,7 @@ def configure_subagents(base: str, token: str, enable: bool) -> bool:
         return False
     _api("POST", f"{base}/api/v1/configs/subagents", {
         "ENABLE_SUBAGENTS": True,
-        "SUBAGENTS_MAX_CONCURRENT": SUBAGENTS_MAX_CONCURRENT,
+        "SUBAGENTS_MAX_CONCURRENT": max(1, min(20, int(concurrent or SUBAGENTS_MAX_CONCURRENT))),
         "SUBAGENTS_MAX_ITERATIONS": SUBAGENTS_MAX_ITERATIONS,
         "SUBAGENTS_MAX_OUTPUT": SUBAGENTS_MAX_OUTPUT,
         "SUBAGENTS_SYSTEM_PROMPT": "",  # vazio = instruções padrão do Open WebUI
@@ -407,7 +407,7 @@ def configure_subagents(base: str, token: str, enable: bool) -> bool:
 
 def provision_open_webui(
     base_url: str, mcp_url: str, mcp_token: str, system_prompt: str, model: str = "", tools: object = None, num_ctx: int = 0,
-    ollama_url: str = "", openai_url: str = "", engine: str = "ollama", subagents: bool = False,
+    ollama_url: str = "", openai_url: str = "", engine: str = "ollama", subagents: bool = False, subagents_concurrent: int = 0,
 ) -> tuple[bool, str]:  # fmt: skip
     """Deixa o Open WebUI pronto: servidor MCP do IPED cadastrado e o modelo "Analista IPED" (prompt + ferramenta ligada).
 
@@ -484,12 +484,12 @@ def provision_open_webui(
         }
         sub_on = False
         try:
-            sub_on = configure_subagents(base, token, subagents)
+            sub_on = configure_subagents(base, token, subagents, subagents_concurrent)
         except Exception as exc:  # noqa: BLE001  (endpoint pode variar entre versões)
             say(f"   (não consegui ligar os subagentes do Open WebUI: {exc})")
             form["meta"].update(model_meta_capabilities(False))
         if sub_on:
-            say(f"   Open WebUI: subagentes ligados ({SUBAGENTS_MAX_CONCURRENT} por vez, em primeiro plano).")
+            say(f"   Open WebUI: subagentes ligados ({subagents_concurrent or SUBAGENTS_MAX_CONCURRENT} por vez, em primeiro plano).")
         try:
             _api("POST", f"{base}/api/v1/models/create", form, token)
         except urllib.error.HTTPError:  # já existe: atualiza (token e porta mudam a cada execução)
@@ -957,6 +957,7 @@ def run(args) -> int:  # noqa: C901 - roteiro linear
             "openai_url": guard.url + "/v1" if engine == "strata" else "",
             "engine": engine,
             "subagents": bool(getattr(args, "subagentes", False) or cfg.get("subagentes")),
+            "subagents_concurrent": int(getattr(args, "subagentes_simultaneos", 0) or cfg.get("subagentes_simultaneos") or 0),
         }
         if not args.no_webui:
             running = running_open_webui(args.webui_port)
