@@ -58,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--modelo", default="", help="modelo do Ollama usado no 'Analista IPED' (padrão: o primeiro encontrado)")
     ap.add_argument("--ferramentas", default="", help="ferramentas do IPED mostradas ao modelo no Open WebUI, separadas por vírgula (padrão: as essenciais)")
     ap.add_argument("--num-ctx", type=int, default=0, help="contexto (tokens) do modelo no Open WebUI (padrão: 16384)")
+    ap.add_argument("--subagentes", action="store_true", help="liga os subagentes do Open WebUI (ferramenta delegate_task, em primeiro plano, 1 por vez); padrão: desligado")
+    ap.add_argument("--subagentes-simultaneos", type=int, default=0, help="quantos subagentes ao mesmo tempo (padrão 1; use 2 ou mais só para comparar tempos)")
     ap.add_argument("--no-webui", action="store_true")
     ap.add_argument("--no-token", action="store_true")
     ap.add_argument("--sem-destrutivas", action="store_true", help="(já é o padrão) tools que removem/renomeiam/apagam marcadores ficam sempre desligadas")
