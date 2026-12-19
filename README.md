@@ -27,7 +27,7 @@ Por baixo há um servidor **MCP** (FastMCP) com **24 ferramentas** que consultam
 - [Usar o Strata: escolher e carregar o modelo](docs/GUIA-IA.md#3-usando-o-strata) · [usar o Ollama](docs/GUIA-IA.md#4-usando-o-ollama)
 - [Quanta memória preciso (e o que esperar por placa)](docs/GUIA-IA.md#5-quanto-de-memória-eu-preciso) · [contexto](docs/GUIA-IA.md#6-contexto-quanto-configurar)
 - [Parâmetros do modelo e onde mudar a temperatura, top P e top K](docs/GUIA-IA.md#7-parâmetros-do-modelo-temperatura-top-k-e-top-p)
-- [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado) · [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) · [Perguntas frequentes](docs/GUIA-IA.md#perguntas-frequentes)
+- [Subagentes (opcional)](docs/GUIA-IA.md#subagentes-opcional-experimental) · [Se algo der errado](docs/GUIA-IA.md#8-se-algo-der-errado) · [Se o Strata estiver lento](docs/GUIA-IA.md#se-o-strata-estiver-lento) · [Perguntas frequentes](docs/GUIA-IA.md#perguntas-frequentes)
 - [Privacidade](docs/GUIA-IA.md#9-privacidade) · [O que ainda não foi validado](docs/GUIA-IA.md#10-o-que-ainda-não-foi-validado) · [Quero ajudar a testar](docs/GUIA-IA.md#11-quero-ajudar-a-testar-e-melhorar)
 
 **Referência**
@@ -185,6 +185,15 @@ Entre o Open WebUI e o motor de IA o programa sobe um pequeno intermediário loc
 - **`search` já explica os resultados**: para os primeiros (`preview`, padrão 8) devolve nome, caminho, data e o **trecho onde o termo aparece**, sem uma chamada `item_info` por item. As propriedades dos itens vêm em lote quando o IPED oferece a rota `docs/batch`; nas versões que não têm, em chamadas paralelas.
 - **`search_terms`**: a busca livre do IPED casa a palavra **exata** (`comprar` não casa `comprou`). Esta ferramenta roda cada termo **escolhido pelo próprio modelo** como consulta separada (sem acento e, em palavras longas, com radical: `relatório` vira `relatori*`), com a contagem por termo e a união. **Não há lista de temas nem de sinônimos embutida**: quem decide o que procurar é o modelo.
 - **Campos com `:` no nome** (`audio:transcription`, `ufed:...`, `Communication:From`) precisam de barra (`audio\:transcription`) ou o IPED responde HTTP 500. O programa coloca a barra sozinho nas buscas.
+
+### Subagentes (opcional, experimental)
+
+O Open WebUI tem a ferramenta `delegate_task`: o Analista IPED entrega uma parte do trabalho (por exemplo, "revise estes 30 itens") a um subagente e recebe só o resumo, o que poupa a conversa principal em perguntas grandes. Vem **desligado**. Para ligar, use `--subagentes` na linha de comando (ou `"subagentes": true` na configuração).
+
+- Roda **1 subagente por vez** por padrão; `--subagentes-simultaneos 2` permite mais, para comparar tempos. Numa placa só, simultâneos tendem a ser mais lentos (estimativa por cálculo, não medição).
+- Só subagentes em primeiro plano enxergam as ferramentas do IPED; os de segundo plano ficam desligados.
+- As conversas dos subagentes ficam no Open WebUI, fora do registro de auditoria deste programa.
+- Ainda **não foi validado** numa instalação real com o Strata. Detalhes no [guia](docs/GUIA-IA.md#subagentes-opcional-experimental).
 
 ### GPU de 8 GB
 
